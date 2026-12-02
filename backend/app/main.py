@@ -121,6 +121,12 @@ CORS_ORIGINS = [
     "http://127.0.0.1:8000",
 ]
 
+# Extra origins for deployment (comma-separated), e.g. ALLOWED_ORIGINS=https://myapp.vercel.app
+for _o in os.getenv("ALLOWED_ORIGINS", "").split(","):
+    _o = _o.strip().strip("'\"").rstrip("/")
+    if _o and _o not in CORS_ORIGINS:
+        CORS_ORIGINS.append(_o)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
