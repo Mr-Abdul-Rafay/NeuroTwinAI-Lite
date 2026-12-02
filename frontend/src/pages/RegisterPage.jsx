@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Shield, Zap, AlertCircle, User, FileText, Building2, Mail, Key, ShieldCheck, Lock, Eye, EyeOff } from 'lucide-react';
 import Brain3D from '../components/Brain3D';
 import NeuralBackground from '../components/NeuralBackground';
+import brainGraphic from '../assets/brain_graphic.jpg';
 
 export default function RegisterPage({ onNavigate, apiBase }) {
   const [formData, setFormData] = useState({
@@ -147,7 +148,7 @@ export default function RegisterPage({ onNavigate, apiBase }) {
           gap: '20px'
         }}>
           {/* Interactive 3D Brain Mesh & Network */}
-          <Brain3D />
+          <Brain3D backgroundImageUrl={brainGraphic} />
           
           <h1 className="headline-lg" style={{ color: '#fff', fontSize: '36px', fontWeight: '700', lineHeight: '1.2', marginTop: '10px' }}>
             The Future of <br />
@@ -163,28 +164,21 @@ export default function RegisterPage({ onNavigate, apiBase }) {
             Synthesizing clinical data into actionable digital twins with mathematical precision.
           </p>
 
-          {/* Vitals metrics strip */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'center',
-            gap: '32px',
-            marginTop: '24px',
-            width: '100%',
-            maxWidth: '400px',
-            borderTop: '1px solid rgba(255,255,255,0.05)',
-            paddingTop: '24px'
-          }}>
-            <div>
-              <div className="data-label">PRECISION</div>
-              <div className="data-value" style={{ color: '#46f1c5' }}>99.8%</div>
-            </div>
-            <div>
-              <div className="data-label">LATENCY</div>
-              <div className="data-value" style={{ color: '#a0caff' }}>12ms</div>
-            </div>
-            <div>
-              <div className="data-label">UPLINK</div>
-              <div className="data-value" style={{ color: '#d8d2ff' }}>SECURE</div>
+          <div style={{ marginTop: '24px' }}>
+            <div
+              data-testid="register-prototype-notice"
+              style={{
+                color: 'rgba(255,255,255,0.75)',
+                fontSize: '13px',
+                fontWeight: '600',
+                letterSpacing: '0.03em',
+                padding: '6px 14px',
+                borderRadius: '999px',
+                border: '1px solid rgba(70, 241, 197, 0.25)',
+                background: 'rgba(70, 241, 197, 0.06)',
+              }}
+            >
+              Research prototype - not for clinical use
             </div>
           </div>
         </div>

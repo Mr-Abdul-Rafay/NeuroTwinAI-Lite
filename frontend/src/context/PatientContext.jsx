@@ -127,18 +127,48 @@ export const patientProfiles = {
 };
 
 export function PatientProvider({ children }) {
-  const [selectedPatientId, setSelectedPatientId] = useState(null);
+  const [selectedPatientId, setSelectedPatientIdState] = useState(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const qp = params.get('patient') || params.get('patientId');
+        if (qp) return qp;
+        return localStorage.getItem('neuro_selected_patient_id') || '';
+      }
+    } catch {
+      // ignore
+    }
+    return '';
+  });
   const { patients } = usePatientStore();
 
+  const setSelectedPatientId = (id) => {
+    setSelectedPatientIdState(id);
+    try {
+      if (typeof window !== 'undefined') {
+        if (id) {
+          localStorage.setItem('neuro_selected_patient_id', id);
+        } else {
+          localStorage.removeItem('neuro_selected_patient_id');
+        }
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const calculateAge = (dobString) => {
-    if (!dobString) return '—';
+    if (!dobString) return null;
     try {
       const dob = new Date(dobString);
+      if (Number.isNaN(dob.getTime())) return null;
       const diffMs = Date.now() - dob.getTime();
+      if (diffMs <= 0) return null;
       const ageDate = new Date(diffMs);
-      return Math.abs(ageDate.getUTCFullYear() - 1970);
+      const years = ageDate.getUTCFullYear() - 1970;
+      return years > 0 ? years : null;
     } catch {
-      return '—';
+      return null;
     }
   };
 
@@ -146,17 +176,30 @@ export function PatientProvider({ children }) {
   // or when the currently selected one was deleted
   useEffect(() => {
     if (patients.length === 0) {
-      setSelectedPatientId(null);
+      setSelectedPatientIdState('');
       return;
     }
-    const stillExists = patients.some((p) => p.id === selectedPatientId);
-    if (!selectedPatientId || !stillExists) {
-      setSelectedPatientId(patients[0].id);
+    const target =
+      selectedPatientId ||
+      (typeof window !== 'undefined' ? localStorage.getItem('neuro_selected_patient_id') : '') ||
+      '';
+    const found = patients.find((p) => p.id === target);
+    if (found) {
+      if (selectedPatientId !== found.id) {
+        setSelectedPatientIdState(found.id);
+      }
+    } else {
+      setSelectedPatientIdState(patients[0].id);
     }
   }, [patients, selectedPatientId]);
 
+  const effectivePatientId =
+    selectedPatientId && patients.some((p) => p.id === selectedPatientId)
+      ? selectedPatientId
+      : patients[0]?.id || '';
+
   // Resolve the selected patient from the real DB only — no dummy fallback
-  const dbPatient = patients.find((p) => p.id === selectedPatientId) ?? null;
+  const dbPatient = patients.find((p) => p.id === effectivePatientId) ?? null;
 
   let selectedPatient = null;
   if (dbPatient) {
@@ -187,7 +230,7 @@ export function PatientProvider({ children }) {
 
   return (
     <PatientContext.Provider value={{
-      selectedPatientId,
+      selectedPatientId: effectivePatientId,
       setSelectedPatientId,
       selectedPatient,
       patientProfiles

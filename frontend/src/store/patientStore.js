@@ -7,6 +7,9 @@ const usePatientStore = create((set) => ({
   isLoading: false,
   error: null,
 
+  isInitialized: false,
+  lastFetchStatus: null,
+
   setPatients: (patients) => set({ patients }),
   setSelectedPatient: (patient) => set({ selectedPatient: patient }),
   
@@ -15,12 +18,26 @@ const usePatientStore = create((set) => ({
     try {
       const res = await patientApi.getAll();
       if (res.status === 'success') {
-        set({ patients: res.patients, isLoading: false });
+        set({
+          patients: res.patients || [],
+          isLoading: false,
+          isInitialized: true,
+          lastFetchStatus: 200,
+        });
       } else {
-        set({ error: 'Failed to fetch patients', isLoading: false });
+        set({
+          error: 'Failed to fetch patients',
+          isLoading: false,
+          lastFetchStatus: 'error',
+        });
       }
     } catch (err) {
-      set({ error: err.message || 'Error fetching patients', isLoading: false });
+      const status = err.response?.status || 'error';
+      set({
+        error: err.message || 'Error fetching patients',
+        isLoading: false,
+        lastFetchStatus: status,
+      });
     }
   },
 

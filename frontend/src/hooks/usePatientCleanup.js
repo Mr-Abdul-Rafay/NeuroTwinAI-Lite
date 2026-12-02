@@ -1,26 +1,31 @@
 import { useEffect } from 'react';
 import usePatientStore from '../store/patientStore';
-import useUploadStore from '../store/uploadStore';
-import useResultStore from '../store/resultStore';
-import useReportStore from '../store/reportStore';
 
 export function usePatientCleanup() {
   const patients = usePatientStore((state) => state.patients);
-  const clearUploads = useUploadStore((state) => state.clearUploads);
-  const clearResults = useResultStore((state) => state.clearResults);
-  const clearReports = useReportStore((state) => state.clearReports);
-  
+  const isInitialized = usePatientStore((state) => state.isInitialized);
+  const lastFetchStatus = usePatientStore((state) => state.lastFetchStatus);
+
   useEffect(() => {
-    // When patients array becomes empty, clear all associated data
-    if (patients.length === 0) {
-      console.log('🧹 No patients found. Clearing all associated data...');
-      clearUploads();  // Clear upload store
-      clearResults();  // Clear results store
-      clearReports();  // Clear reports store
-      
-      // Also clear local storage if using it
+    const token = localStorage.getItem('neuro_token');
+    const isAuthenticated = Boolean(token);
+
+    // CRITICAL SAFETY GUARD:
+    // Cleanup MUST ONLY run after a verified, successful HTTP 200 response
+    // where the patient list is genuinely empty AND the user is actively authenticated.
+    // NEVER clear any data on initial render, 401, CORS, or network failures.
+    if (!isAuthenticated) return;
+    if (!isInitialized) return;
+    if (lastFetchStatus !== 200) return;
+    if (!Array.isArray(patients) || patients.length > 0) return;
+
+    console.log('🧹 Verified empty patient registry (HTTP 200, authenticated). Cleaning orphaned local references...');
+
+    // Limited strictly to orphaned patient selections.
+    // Deletion of scan uploads and results requires explicit user confirmation.
+    const storedPatient = localStorage.getItem('selectedPatient');
+    if (storedPatient) {
       localStorage.removeItem('selectedPatient');
-      localStorage.removeItem('currentResults');
     }
-  }, [patients, clearUploads, clearResults, clearReports]);
+  }, [patients, isInitialized, lastFetchStatus]);
 }

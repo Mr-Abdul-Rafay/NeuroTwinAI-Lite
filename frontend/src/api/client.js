@@ -5,15 +5,36 @@
  */
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8000/api';
+const API_BASE_URL = 'http://127.0.0.1:8000/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 60000, // 60 second timeout for large files
+  timeout: 60000, // 60-second default socket timeout (essential for heavy 500MB MRI file uploads)
 });
+
+// ── Request interceptor: guard against duplicate /api prefix ───────────────
+api.interceptors.request.use(
+  (config) => {
+    const baseURL = config.baseURL || '';
+    if (baseURL.endsWith('/api') && config.url && (config.url.startsWith('/api/') || config.url === '/api')) {
+      const errorMsg = `[API Configuration Error] Request path '${config.url}' starts with '/api/' while baseURL ('${baseURL}') already ends in '/api'. Remove the leading '/api'.`;
+      if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'test') {
+        return Promise.reject(new Error(errorMsg));
+      }
+      if (typeof import.meta !== 'undefined' && import.meta.env?.DEV) {
+        console.error(errorMsg);
+        return Promise.reject(new Error(errorMsg));
+      }
+      // Production fallback: auto-strip leading /api
+      config.url = config.url.replace(/^\/api(?=\/|$)/, '');
+    }
+    return config;
+  },
+  (error) => Promise.reject(error),
+);
 
 // ── Request interceptor: attach JWT if present ─────────────────────────────
 api.interceptors.request.use(
@@ -72,5 +93,15 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+export async function fetchMeshes(uploadId, classes = [1, 2, 3]) {
+  const res = await api.post('/viz/mesh', {
+    upload_id: uploadId,
+    classes,
+    level: 0.5,
+    step_size: 2,
+  });
+  return res.data;
+}
 
 export default api;

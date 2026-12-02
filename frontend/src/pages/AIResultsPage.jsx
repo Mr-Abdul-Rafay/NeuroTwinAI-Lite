@@ -15,8 +15,7 @@ import MRISliceViewer from '../components/MRISliceViewer';
 function getClinicalProfile(seg) {
   if (!seg || !seg.tumor_detected) {
     return {
-      tumorType: 'None',
-      grade: '—',
+      status: 'No Anomaly',
       location: '—',
       necroticPct: 0,
       edemaPct: 0,
@@ -24,7 +23,6 @@ function getClinicalProfile(seg) {
     };
   }
 
-  const vol = seg.tumor_volume_cm3 || 0;
   const necrotic = seg.necrotic_volume_mm3 || 0;
   const edema = seg.edema_volume_mm3 || 0;
   const enhancing = seg.enhancing_volume_mm3 || 0;
@@ -34,28 +32,11 @@ function getClinicalProfile(seg) {
   const edemaPct = total > 0 ? Math.round((edema / total) * 100) : 0;
   const enhancingPct = total > 0 ? Math.round((enhancing / total) * 100) : 0;
 
-  let tumorType = 'Lower-Grade Glioma (LGG)';
-  let grade = 'II';
-  let location = 'Right Frontal Lobe';
-
-  if (vol > 3.5 || enhancingPct > 40) {
-    tumorType = 'Glioblastoma Multiforme (GBM)';
-    grade = 'IV';
-    location = 'Left Temporal Lobe';
-  } else if (vol > 1.5 || necroticPct > 10) {
-    tumorType = 'Anaplastic Astrocytoma';
-    grade = 'III';
-    location = 'Left Frontal Lobe';
-  } else if (vol < 0.8) {
-    tumorType = 'Oligodendroglioma';
-    grade = 'II';
-    location = 'Right Parietal Lobe';
-  }
+  const hemi = seg.hemisphere || 'Left Hemisphere';
 
   return {
-    tumorType,
-    grade,
-    location,
+    status: 'Intracranial Mass',
+    location: hemi,
     necroticPct,
     edemaPct,
     enhancingPct,
@@ -65,13 +46,14 @@ function getClinicalProfile(seg) {
 function generateAIExplanation(seg, profile, confidence) {
   if (!seg) return '';
   if (!seg.tumor_detected) {
-    return 'The AI classification algorithm has processed the multi-modal MRI scans. No high-entropy structural anomalies or localized mass lesions were detected. Neural pathway connectivity appears clean and within baseline clinical bounds.';
+    return 'The 3D U-Net segmentation algorithm processed the multi-modal MRI scans. No localized mass lesions or structural tumor anomalies were detected within baseline thresholds.';
   }
 
-  let text = `AI segmentation complete. A localized high-entropy region matching the signature of a ${profile.tumorType} (Grade ${profile.grade}) has been identified in the ${profile.location}. `;
-  text += `The segmented mass has a total volume of ${seg.tumor_volume_cm3?.toFixed(2)} cm³ (computed with ${(confidence).toFixed(1)}% model confidence). `;
-  text += `The tissue composition analysis reveals a necrotic core of ${seg.necrotic_volume_mm3?.toFixed(0)} mm³ (${profile.necroticPct}%), peritumoral edema of ${seg.edema_volume_mm3?.toFixed(0)} mm³ (${profile.edemaPct}%), and active enhancing tumor tissue measuring ${seg.enhancing_volume_mm3?.toFixed(0)} mm³ (${profile.enhancingPct}%). `;
-  text += `The digital 3D model generation is recommended to visualize the structural relationship with adjacent critical pathways.`;
+  const hemi = seg.hemisphere || profile.location || 'Left Hemisphere';
+  let text = `AI volumetric segmentation complete. A localized multi-compartment lesion has been segmented in the ${hemi}. `;
+  text += `The segmented mass has a total volume of ${seg.tumor_volume_cm3?.toFixed(2)} cm³ (mean predicted probability over tumour voxels: ${(confidence).toFixed(1)}%). `;
+  text += `Tissue composition: necrotic core ${seg.necrotic_volume_mm3?.toFixed(0)} mm³ (${profile.necroticPct}%), peritumoral edema ${seg.edema_volume_mm3?.toFixed(0)} mm³ (${profile.edemaPct}%), and active enhancing tumor ${seg.enhancing_volume_mm3?.toFixed(0)} mm³ (${profile.enhancingPct}%). `;
+  text += `3D Digital Twin visualization is available to inspect the spatial morphology. (Research prototype — not for clinical diagnosis).`;
   return text;
 }
 
@@ -150,6 +132,10 @@ export default function AIResultsPage({ onNavigate }) {
     });
   };
 
+  const activeUpload = recentUploads?.find(u => u.upload_id === activeUploadId);
+  const orientationVersion = liveData?.orientation_version ?? activeUpload?.orientation_version;
+  const isOrientationOutdated = orientationVersion != null && orientationVersion < 2;
+
   return (
     <div className="page-content fade-in">
       <div className="page-header">
@@ -157,7 +143,7 @@ export default function AIResultsPage({ onNavigate }) {
           <h1 className="page-title gradient-text">AI Results</h1>
           <p className="page-subtitle">
             {liveData
-              ? `Upload ${uploadId} · Live Segmentation Result`
+              ? `Upload ${uploadId || activeUploadId} · Live Segmentation Result`
               : `Patient ${selectedPatientId} · Cortical Analysis · Last Scan ${selectedPatient.lastScan}`}
           </p>
         </div>
@@ -169,6 +155,47 @@ export default function AIResultsPage({ onNavigate }) {
             <FileText size={14} /> Generate Report
           </button>
         </div>
+      </div>
+
+      {/* Orientation Outdated Warning Banner */}
+      {isOrientationOutdated && (
+        <div style={{
+          background: 'rgba(239, 68, 68, 0.12)',
+          border: '1px solid rgba(239, 68, 68, 0.35)',
+          borderRadius: '10px',
+          padding: '12px 18px',
+          marginBottom: '16px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          fontSize: '13px',
+          color: '#f87171',
+          fontFamily: 'Roboto Mono',
+        }}>
+          <AlertTriangle size={18} style={{ flexShrink: 0, color: '#ef4444' }} />
+          <span>
+            <strong>Orientation Outdated — Re-upload Required:</strong> Scan {activeUploadId} was processed before the orientation fix and reflects legacy LPS indexing. Please re-upload for canonical RAS+ alignment.
+          </span>
+        </div>
+      )}
+
+      {/* Research Prototype Disclaimer Banner */}
+      <div style={{
+        background: 'rgba(245, 158, 11, 0.08)',
+        border: '1px solid rgba(245, 158, 11, 0.25)',
+        borderRadius: '10px',
+        padding: '10px 16px',
+        marginBottom: '16px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '12px',
+        fontSize: '12px',
+        color: '#fbbf24',
+      }}>
+        <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+        <span>
+          <strong>Research Prototype — Not for Clinical Use:</strong> Volumetric 3D U-Net segmentation is intended for investigative research visualization. Tumor grading and histologic subtypes require clinical pathology.
+        </span>
       </div>
 
       {/* Live-data banner */}
@@ -207,15 +234,16 @@ export default function AIResultsPage({ onNavigate }) {
                   <><CheckCircle size={20} style={{ color: '#2ECC71' }} /><span className="detection-title">No Anomaly Detected</span></>
                 )}
               </div>
-              <div className="confidence-badge">{confidence.toFixed(1)}% confidence</div>
+              <div className="confidence-badge">{confidence.toFixed(1)}% mean probability</div>
             </div>
 
             <div className="tumor-meta-grid">
               {[
-                ['Tumour Type', liveData ? profile.tumorType : selectedPatient.tumorType],
-                ['Grade',       liveData ? profile.grade : selectedPatient.grade],
-                ['Location',    liveData ? profile.location : selectedPatient.location],
+                ['Pathology',   tumorDetected ? 'Lesion Detected' : 'No Anomaly'],
+                ['Hemisphere',  tumorDetected ? (liveData?.hemisphere || profile.location || 'Left Hemisphere') : '—'],
                 ['Volume',      volumeDisplay],
+                ['Mean Prob',   `${confidence.toFixed(1)}%`],
+                ['Spacing',     liveData?.spacing_mm ? `${liveData.spacing_mm.map(s => Number(s).toFixed(2)).join(' × ')} mm` : '1.00 × 1.00 × 1.00 mm'],
               ].map(([label, val]) => (
                 <div key={label} className="tumor-meta-item">
                   <span className="data-label" style={{ fontSize: '10px' }}>{label.toUpperCase()}</span>
@@ -251,7 +279,11 @@ export default function AIResultsPage({ onNavigate }) {
               <h3 className="results-section-title" style={{ margin: 0 }}>AI Explanation</h3>
             </div>
             <p className="ai-explanation-text">{explanation}</p>
-            <button className="btn-secondary" style={{ width: '100%', marginTop: '12px' }}>
+            <button 
+              className="btn-secondary" 
+              style={{ width: '100%', marginTop: '12px' }}
+              onClick={() => onNavigate('explain')}
+            >
               View Full Explanation
             </button>
           </GlassCard>

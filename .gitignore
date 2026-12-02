@@ -19,11 +19,19 @@ frontend/.env.local
 .env
 .env.*
 *.secret
+firmware/neurotwin_esp32/secrets.h
+**/secrets.h
 
 # ── Database (keep db.json for seeding, ignore user-generated data) ──
 backend/app/db.json
 backend/db.json
 backend/db_test.json
+backend/app/db_test.json
+**/db_test.json
+backend/app/telemetry.db
+backend/app/telemetry.db-wal
+backend/app/telemetry.db-shm
+backend/data/raw_telemetry/
 
 # ── AI Model (large binary — use Git LFS or host separately) ──
 # backend/models/best_model.h5
@@ -34,3 +42,33 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# ── Backend demo + test data volumes (large binary) ──
+backend/data/*.npy
+!backend/data/samples/*.npy
+
+# Generated mesh diagnostic outputs (not source)
+backend/scripts/output/
+
+
+# Temporary test files
+.pytest_temp/
+**/.pytest_temp/
+
+# Backups and experiments
+backup_*/
+scratch/
+logs/
+
+# Generated test output
+frontend/tests/.dist_test/
+
+# MRI, masks, Grad-CAM and patient-specific data
+backend/data/
+
+# EEG recordings
+data/replay/
+
+# Database backups
+*.bak
+*.bak_*

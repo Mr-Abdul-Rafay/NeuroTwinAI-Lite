@@ -23,6 +23,8 @@ import tensorflow as tf
 # Force float32 mixed precision policy for CPU inference to prevent MaxPool3D half-precision errors
 tf.keras.mixed_precision.set_global_policy('float32')
 
+from app.services.volume_utils import preprocess_raw_modality, preprocess_multimodal_mri, compute_mean_tumor_probability, reorient_to_lps, compute_voxel_spacing_and_volume
+
 logger = logging.getLogger(__name__)
 
 # ── Paths ────────────────────────────────────────────────────────────────────
@@ -90,9 +92,17 @@ def get_model():
 
 # ── NIfTI loading helpers ─────────────────────────────────────────────────────
 
+from app.services.volume_utils import (
+    reorient_to_lps,
+    compute_voxel_spacing_and_volume,
+    compute_mean_tumor_probability,
+)
+
 def _load_nifti_bytes(file_bytes: bytes, suffix: str = ".nii.gz") -> tuple[np.ndarray, dict]:
     """
-    Write raw bytes to a temp file, load with nibabel, return (data, meta).
+    Write raw bytes to a temp file, load with nibabel, convert to LPS training frame
+    explicitly using nibabel orientation tools, compute physical voxel spacing and volume
+    for target shape (128^3), return (data, meta).
 
     Parameters
     ----------
@@ -102,7 +112,7 @@ def _load_nifti_bytes(file_bytes: bytes, suffix: str = ".nii.gz") -> tuple[np.nd
     Returns
     -------
     data : np.ndarray  float32, shape (D, H, W)
-    meta : dict        voxel_vol_mm3, original_shape
+    meta : dict        orig_shape, orig_spacing, spacing_mm, voxel_vol_mm3, affine
     """
     import tempfile
     import nibabel as nib  # type: ignore
@@ -112,11 +122,21 @@ def _load_nifti_bytes(file_bytes: bytes, suffix: str = ".nii.gz") -> tuple[np.nd
         tmp_path = tmp.name
 
     try:
-        img  = nib.load(tmp_path)
-        data = img.get_fdata(dtype=np.float32)
-        zooms = img.header.get_zooms()[:3]
-        voxel_vol_mm3 = float(np.prod(zooms)) if all(z > 0 for z in zooms) else 1.0
-        meta = {"voxel_vol_mm3": voxel_vol_mm3, "original_shape": data.shape[:3]}
+        img = nib.load(tmp_path)
+        img, lps_data, lps_affine = reorient_to_lps(img)
+        data = lps_data
+        orig_shape = tuple(int(s) for s in data.shape[:3])
+        zooms = tuple(float(z) if z > 0 else 1.0 for z in img.header.get_zooms()[:3])
+        spacing_mm, voxel_vol_mm3 = compute_voxel_spacing_and_volume(orig_shape, zooms, TARGET_SHAPE)
+        affine = lps_affine.tolist() if lps_affine is not None else None
+
+        meta = {
+            "orig_shape": list(orig_shape),
+            "orig_spacing": list(zooms),
+            "spacing_mm": list(spacing_mm),
+            "voxel_vol_mm3": float(voxel_vol_mm3),
+            "affine": affine,
+        }
     finally:
         os.unlink(tmp_path)
 
@@ -128,71 +148,42 @@ def _load_nifti_bytes(file_bytes: bytes, suffix: str = ".nii.gz") -> tuple[np.nd
 
 
 def _normalize(volume: np.ndarray) -> np.ndarray:
-    """
-    Z-score normalise using brain (non-zero) voxels only, then clip to [-5, 5].
-
-    Parameters
-    ----------
-    volume : np.ndarray  float32, shape (D, H, W)
-
-    Returns
-    -------
-    np.ndarray  float32, same shape, normalised.
-    """
-    brain_mask = volume > 0
-    if brain_mask.sum() > 0:
-        mean = volume[brain_mask].mean()
-        std  = volume[brain_mask].std()
-        volume = (volume - mean) / std if std > 0 else (volume - mean)
-    return np.clip(volume, -5.0, 5.0)
+    """Delegate to canonical preprocessing module."""
+    return preprocess_raw_modality(volume, TARGET_SHAPE)
 
 
 def _resize_volume(volume: np.ndarray, target: tuple) -> np.ndarray:
-    """
-    Resize a 3-D numpy array to *target* shape via zoom interpolation.
-
-    Parameters
-    ----------
-    volume : np.ndarray  shape (D, H, W)
-    target : tuple       (D, H, W)
-
-    Returns
-    -------
-    np.ndarray  float32, shape target.
-    """
     from scipy.ndimage import zoom  # type: ignore
     factors = tuple(t / s for t, s in zip(target, volume.shape))
     return zoom(volume, factors, order=1).astype(np.float32)
 
 
 def _to_target_shape(volume: np.ndarray) -> np.ndarray:
-    """Crop or resize volume to TARGET_SHAPE."""
     if volume.shape[:3] != TARGET_SHAPE:
-        # Crop first axis if drastically larger, then zoom
-        if volume.shape[0] > TARGET_SHAPE[0]:
-            volume = volume[:TARGET_SHAPE[0]]
         volume = _resize_volume(volume, TARGET_SHAPE)
     return volume
 
 
 # ── Shared inference engine ───────────────────────────────────────────────────
 
-def _run_inference(tensor: np.ndarray, voxel_vol_mm3: float = 1.0) -> dict:
+def _run_inference(tensor: np.ndarray, meta: Optional[dict] = None) -> dict:
     """
     Run model.predict on *tensor* and return tumour metrics dict.
 
     Parameters
     ----------
-    tensor       : np.ndarray  shape (1, 128, 128, 128, C)   float32
-    voxel_vol_mm3: float  Physical volume of one voxel in mm³.
+    tensor : np.ndarray  shape (1, 128, 128, 128, C)   float32
+    meta   : dict, optional  Metadata containing voxel_vol_mm3, spacing_mm, etc.
 
     Returns
     -------
     dict  with tumor_detected, volumes, confidence, mask_shape, mask(ndarray).
     """
     model = get_model()
+    voxel_vol_mm3 = float(meta.get("voxel_vol_mm3", 1.0)) if meta else 1.0
+    spacing_mm = list(meta.get("spacing_mm", [1.0, 1.0, 1.0])) if meta else [1.0, 1.0, 1.0]
 
-    logger.info("Running inference on tensor shape %s …", tensor.shape)
+    logger.info("Running inference on tensor shape %s (voxel_vol=%.4f mm³) …", tensor.shape, voxel_vol_mm3)
     raw_output = model.predict(tensor, verbose=0)   # (1, 128, 128, 128, 4)
 
     probs = raw_output[0]                                    # (128, 128, 128, 4)
@@ -211,27 +202,38 @@ def _run_inference(tensor: np.ndarray, voxel_vol_mm3: float = 1.0) -> dict:
     tumour_vol_mm3    = necrotic_vol_mm3 + edema_vol_mm3 + enhancing_vol_mm3
     tumour_vol_cm3    = round(tumour_vol_mm3 / 1000.0, 3)
 
-    if tumour_detected:
-        confidence = float(round(probs[mask > 0].max(axis=-1).mean(), 4))
-    else:
-        confidence = float(round(probs[mask == 0][:, 0].mean(), 4))
+    mean_prob = compute_mean_tumor_probability(probs, mask)
 
     logger.info(
-        "Segmentation done — detected=%s vol=%.3f cm³ conf=%.4f",
-        tumour_detected, tumour_vol_cm3, confidence,
+        "Segmentation complete — detected=%s vol=%.3f cm³ mean_prob=%.4f",
+        tumour_detected, tumour_vol_cm3, mean_prob,
     )
 
-    return {
+    result = {
         "tumor_detected":       tumour_detected,
         "tumor_volume_cm3":     tumour_vol_cm3,
-        "confidence":           confidence,
+        "tumor_volume_mm3":     tumour_vol_mm3,
+        "confidence":           mean_prob,
+        "mean_tumor_probability": mean_prob,
         "necrotic_volume_mm3":  necrotic_vol_mm3,
         "edema_volume_mm3":     edema_vol_mm3,
         "enhancing_volume_mm3": enhancing_vol_mm3,
+        "voxel_vol_mm3":        voxel_vol_mm3,
+        "spacing_mm":           spacing_mm,
         "mask_shape":           list(mask.shape),
         "mask":                 mask,
-        "mri_vol":              tensor[0, ..., 0],
+        "mri_vol":              tensor[0] if tensor.shape[-1] > 1 else tensor[0, ..., 0],
     }
+    if meta:
+        result["meta"] = {
+            "orig_shape": meta.get("orig_shape"),
+            "orig_spacing": meta.get("orig_spacing"),
+            "spacing_mm": spacing_mm,
+            "voxel_vol_mm3": voxel_vol_mm3,
+            "affine": meta.get("affine"),
+        }
+    return result
+
 
 
 # ── Single-modality pipeline ──────────────────────────────────────────────────
@@ -277,7 +279,7 @@ def process_mri_bytes(file_bytes: bytes) -> dict:
         # Replicate single FLAIR channel to match expected number of channels
         tensor = np.stack([data] * model_channels, axis=-1)[np.newaxis].astype(np.float32)
 
-    return _run_inference(tensor, meta.get("voxel_vol_mm3", 1.0))
+    return _run_inference(tensor, meta)
 
 
 # ── Back-compat alias ─────────────────────────────────────────────────────────
@@ -296,31 +298,17 @@ def process_mri_multi(
 
     Each modality is:
         1. Loaded from raw NIfTI bytes
-        2. Z-score normalised (brain voxels only)
-        3. Resized to TARGET_SHAPE (128×128×128)
+        2. Reoriented to canonical RAS+
+        3. Z-score normalised (brain voxels only)
+        4. Resized to TARGET_SHAPE (128×128×128)
 
     The three volumes are then stacked along the channel axis:
         shape (1, 128, 128, 128, 3)
-
-    If T1ce / T2 bytes are missing, the FLAIR channel is replicated
-    to fill the missing slots so the model always receives the correct
-    number of channels.
-
-    Parameters
-    ----------
-    flair_bytes : bytes   Required — FLAIR modality
-    t1ce_bytes  : bytes   Optional — T1ce modality
-    t2_bytes    : bytes   Optional — T2 modality
-
-    Returns
-    -------
-    dict  (same schema as :func:`process_mri_bytes`)
     """
     # ── Load & preprocess FLAIR (always present) ──────────────────────────────
     flair, meta = _load_nifti_bytes(flair_bytes)
     flair = _normalize(flair)
     flair = _to_target_shape(flair)          # (128, 128, 128) float32
-    voxel_vol = meta.get("voxel_vol_mm3", 1.0)
 
     # ── Load & preprocess T1ce ────────────────────────────────────────────────
     if t1ce_bytes:
@@ -358,29 +346,27 @@ def process_mri_multi(
         tensor = np.stack([flair] * model_channels, axis=-1)[np.newaxis].astype(np.float32)
 
     logger.info("Multi-modal tensor shape: %s", tensor.shape)
-    return _run_inference(tensor, voxel_vol)
+    return _run_inference(tensor, meta)
 
 
 # Back-compat alias
 run_segmentation_multi = process_mri_multi
 
+_DATA_DIR = _BACKEND_DIR / "data"
 
 def save_mri_and_mask(upload_id: str, mri_vol: np.ndarray, mask_vol: np.ndarray):
-    import os
-    data_dir = "C:/Users/HOME/Desktop/Fyp_NeuroTwinAI-Lite/backend/data"
-    os.makedirs(data_dir, exist_ok=True)
-    np.save(os.path.join(data_dir, f"{upload_id}_mri.npy"), mri_vol)
-    np.save(os.path.join(data_dir, f"{upload_id}_mask.npy"), mask_vol)
+    os.makedirs(_DATA_DIR, exist_ok=True)
+    np.save(str(_DATA_DIR / f"{upload_id}_mri.npy"), mri_vol)
+    np.save(str(_DATA_DIR / f"{upload_id}_mask.npy"), mask_vol)
 
 
 def load_mri_and_mask(upload_id: str) -> tuple[np.ndarray | None, np.ndarray | None]:
-    import os
-    data_dir = "C:/Users/HOME/Desktop/Fyp_NeuroTwinAI-Lite/backend/data"
-    mri_path = os.path.join(data_dir, f"{upload_id}_mri.npy")
-    mask_path = os.path.join(data_dir, f"{upload_id}_mask.npy")
-    if os.path.exists(mri_path) and os.path.exists(mask_path):
+    mri_path = _DATA_DIR / f"{upload_id}_mri.npy"
+    mask_path = _DATA_DIR / f"{upload_id}_mask.npy"
+    if mri_path.exists() and mask_path.exists():
         try:
-            return np.load(mri_path), np.load(mask_path)
+            return np.load(str(mri_path)), np.load(str(mask_path))
         except Exception:
             return None, None
     return None, None
+

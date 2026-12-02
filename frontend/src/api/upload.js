@@ -73,8 +73,8 @@ export const getModelInfo = () =>
 
 /**
  * POST /api/viz/mesh
- * Generate a 3D GLTF mesh from a stored segmentation mask.
- * Returns base64-encoded .glb binary in response.json.mesh_gltf_b64
+ * Generate 3D GLTF meshes from a stored segmentation mask.
+ * Returns per-class base64 .glb binaries in response.json.meshes
  */
 export const generateMesh = (uploadId, options = {}) =>
   client

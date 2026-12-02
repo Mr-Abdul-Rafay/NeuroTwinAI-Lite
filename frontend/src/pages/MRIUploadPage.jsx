@@ -135,15 +135,7 @@ export default function MRIUploadPage({ apiBase, onNavigate }) {
   const [error, setError]         = useState('');
   const fileInputRef = useRef();
 
-  const clearUploads = useUploadStore((state) => state.clearUploads);
-  const clearResults = useResultStore((state) => state.clearResults);
 
-  useEffect(() => {
-    if (patients.length === 0) {
-      clearUploads();
-      clearResults();
-    }
-  }, [patients, clearUploads, clearResults]);
 
   useEffect(() => {
     fetchPatients();
@@ -430,7 +422,7 @@ export default function MRIUploadPage({ apiBase, onNavigate }) {
                 <div className="form-group">
                   <label className="data-label">PATIENT ID</label>
                   <select
-                    value={selectedPatientId}
+                    value={selectedPatientId || ''}
                     onChange={(e) => setSelectedPatientId(e.target.value)}
                     className="input-field"
                     required

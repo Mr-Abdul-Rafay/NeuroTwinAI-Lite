@@ -14,6 +14,7 @@ import datetime
 import logging
 import random
 from typing import List, Optional
+import numpy as np
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
 from fastapi.responses import JSONResponse
@@ -186,23 +187,53 @@ async def upload_mri(
     mask_array = seg_result.pop("mask", None)
     mri_array = seg_result.pop("mri_vol", None)
 
+    # Derive anatomical hemisphere from segmentation mask in canonical RAS+
+    hemisphere = None
+    if mask_array is not None and np.sum(mask_array > 0) > 0:
+        from app.services.volume_utils import model_to_ras, compute_tumor_centroid, compute_hemisphere_side, compute_brain_midline
+        mask_ras = model_to_ras(mask_array)
+        c_ras = compute_tumor_centroid(mask_ras)
+        if c_ras is not None:
+            midline_x = 64.0
+            if mri_array is not None:
+                mri_ras = model_to_ras(mri_array)
+                midline_x, _ = compute_brain_midline(mri_ras)
+            spacing_x = float(seg_result.get("spacing_mm", [1.875])[0])
+            hemi_res = compute_hemisphere_side(c_ras[0], midline_x, spacing_x_mm=spacing_x)
+            hemisphere = hemi_res["side"]
+            seg_result["hemisphere"] = hemisphere
+            seg_result["tumor_centroid_ras"] = c_ras
+            seg_result["signed_distance_midline_mm"] = hemi_res["signed_distance_mm"]
+
+    seg_result["orientation_version"] = 2
+
     # Save to data folder
     if mask_array is not None and mri_array is not None:
         save_mri_and_mask(upload_id, mri_array, mask_array)
 
     # Convert to base64 for immediate return
     import base64
-    import numpy as np
     mri_b64 = ""
     mask_b64 = ""
     if mri_array is not None and mask_array is not None:
-        mri_min, mri_max = mri_array.min(), mri_array.max()
+        mri_disp = mri_array[..., 0] if mri_array.ndim == 4 else mri_array
+        mri_min, mri_max = mri_disp.min(), mri_disp.max()
         if mri_max > mri_min:
-            mri_uint8 = ((mri_array - mri_min) / (mri_max - mri_min) * 255.0).astype(np.uint8)
+            mri_uint8 = ((mri_disp - mri_min) / (mri_max - mri_min) * 255.0).astype(np.uint8)
         else:
-            mri_uint8 = mri_array.astype(np.uint8)
+            mri_uint8 = mri_disp.astype(np.uint8)
         mri_b64 = base64.b64encode(mri_uint8.tobytes()).decode('utf-8')
         mask_b64 = base64.b64encode(mask_array.astype(np.uint8).tobytes()).decode('utf-8')
+
+    # ── Verify patient ownership if patient exists ──────────────────────────
+    Patient = Query()
+    patient_records = database.patients_table.search(Patient.id == patient_id)
+    if patient_records:
+        if patient_records[0].get("user_email") != user["email"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: patient record belongs to another clinician."
+            )
 
     # ── Persist record in TinyDB ─────────────────────────────────────────────
     upload_record = {
@@ -213,21 +244,25 @@ async def upload_mri(
         "clinician":   user.get("full_name", "Unknown"),
         "status":      "Completed",
         "progress":    100,
+        "orientation_version": 2,
+        "hemisphere":  hemisphere,
         "segmentation": seg_result,
+        "spacing_mm":   seg_result.get("spacing_mm", [1.0, 1.0, 1.0]),
+        "voxel_vol_mm3": seg_result.get("voxel_vol_mm3", 1.0),
         "created_at":  now_iso,
         "week":        datetime.datetime.now(datetime.UTC).isocalendar()[1],
         "year":        datetime.datetime.now(datetime.UTC).year,
+        "user_email":  user.get("email", user.get("sub", "clinician@neurotwin.ai"))
     }
     database.uploads_table.insert(upload_record)
 
+
     # ── Update patient scan count ─────────────────────────────────────────────
-    Patient = Query()
-    patient_records = database.patients_table.search(Patient.id == patient_id)
     if patient_records:
         curr_count = patient_records[0].get("scan_count", 0)
         database.patients_table.update(
             {"scan_count": curr_count + 1, "updated_at": now_iso},
-            Patient.id == patient_id
+            (Patient.id == patient_id) & (Patient.user_email == user["email"])
         )
 
     # Also add an AI Insight to the dashboard feed
@@ -244,6 +279,7 @@ async def upload_mri(
         "message":       insight_msg,
         "time_relative": "Just now",
         "timestamp":     now_iso,
+        "user_email":    user["email"]
     })
 
     logger.info("Upload %s completed successfully.", upload_id)
@@ -253,6 +289,8 @@ async def upload_mri(
         "message":   "MRI processed successfully",
         "upload_id": upload_id,
         "patient_id": patient_id,
+        "orientation_version": 2,
+        "hemisphere": hemisphere,
         "segmentation": {
             **seg_result,
             "mask": mask_b64,
@@ -283,17 +321,18 @@ def get_recent_uploads(
     JSON list of upload records (newest first)
     """
     limit = min(max(limit, 1), 100)
-    all_uploads = database.uploads_table.all()
+    Upload = Query()
+    user_uploads = database.uploads_table.search(Upload.user_email == user["email"])
     # Sort newest first
     sorted_uploads = sorted(
-        all_uploads,
+        user_uploads,
         key=lambda r: r.get("created_at", ""),
         reverse=True,
     )
     return {
         "status":  "success",
         "uploads": sorted_uploads[:limit],
-        "total":   len(all_uploads),
+        "total":   len(user_uploads),
     }
 
 
@@ -308,18 +347,19 @@ def get_upload_stats(user: dict = Depends(_get_current_user)) -> dict:
     -------
     JSON with total uploads, uploads this week, and success rate
     """
-    all_uploads = database.uploads_table.all()
-    total = len(all_uploads)
+    Upload = Query()
+    user_uploads = database.uploads_table.search(Upload.user_email == user["email"])
+    total = len(user_uploads)
 
     now  = datetime.datetime.now(datetime.UTC)
     this_week_iso = now.isocalendar()[1]
     this_year     = now.year
 
     this_week = sum(
-        1 for r in all_uploads
+        1 for r in user_uploads
         if r.get("week") == this_week_iso and r.get("year") == this_year
     )
-    completed = sum(1 for r in all_uploads if r.get("status") == "Completed")
+    completed = sum(1 for r in user_uploads if r.get("status") == "Completed")
     success_rate = round((completed / total * 100), 1) if total > 0 else 0
 
     return {

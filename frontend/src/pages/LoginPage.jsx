@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Mail, Key, ShieldCheck, Lock, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Mail, Key, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import Brain3D from '../components/Brain3D';
 import NeuralBackground from '../components/NeuralBackground';
+import brainGraphic from '../assets/brain_graphic.jpg';
 
 export default function LoginPage({ onNavigate, onLoginSuccess, apiBase }) {
   const [formData, setFormData] = useState({
@@ -119,7 +120,7 @@ export default function LoginPage({ onNavigate, onLoginSuccess, apiBase }) {
           gap: '20px'
         }}>
           {/* Interactive 3D Brain Mesh & Network */}
-          <Brain3D />
+          <Brain3D backgroundImageUrl={brainGraphic} />
 
           <h1 className="headline-lg" style={{ color: '#fff', fontSize: '36px', fontWeight: '700', lineHeight: '1.2', marginTop: '10px' }}>
             The Future of <br />
@@ -136,11 +137,20 @@ export default function LoginPage({ onNavigate, onLoginSuccess, apiBase }) {
           </p>
 
           <div style={{ marginTop: '24px' }}>
-            <div className="data-label" style={{ letterSpacing: '0.15em', fontSize: '11px', color: 'rgba(255,255,255,0.4)', marginBottom: '4px' }}>
-              ENTERPRISE GRADE SECURITY
-            </div>
-            <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: '13px', fontWeight: '600' }}>
-              Trusted by 500+ Medical Institutions
+            <div
+              data-testid="login-prototype-notice"
+              style={{
+                color: 'rgba(255,255,255,0.75)',
+                fontSize: '13px',
+                fontWeight: '600',
+                letterSpacing: '0.03em',
+                padding: '6px 14px',
+                borderRadius: '999px',
+                border: '1px solid rgba(70, 241, 197, 0.25)',
+                background: 'rgba(70, 241, 197, 0.06)',
+              }}
+            >
+              Research prototype - not for clinical use
             </div>
           </div>
         </div>
@@ -159,11 +169,18 @@ export default function LoginPage({ onNavigate, onLoginSuccess, apiBase }) {
             animation: 'card-glow 4s infinite ease-in-out',
             transition: 'all 0.3s ease'
           }}>
-            <h2 className="headline-md" style={{ marginBottom: '6px', color: '#fff', fontSize: '28px' }}>
-              Welcome Back, Doctor
+            <h2 className="headline-md" style={{ marginBottom: '8px', fontSize: '30px', lineHeight: '1.2', fontWeight: 700 }}>
+              <span style={{ color: '#fff' }}>Every brain tells a story.</span>
+              <br />
+              <span style={{
+                background: 'linear-gradient(135deg, #46f1c5 0%, #4aa8ff 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                backgroundClip: 'text'
+              }}>Step inside its digital twin.</span>
             </h2>
             <p className="body-md" style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '32px' }}>
-              Secure access to your clinical digital twins.
+              Sign in to explore tumour geometry, explainable AI and live neural telemetry.
             </p>
 
             {error && (

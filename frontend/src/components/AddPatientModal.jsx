@@ -226,7 +226,7 @@ export default function AddPatientModal({ isOpen, onClose, patient = null }) {
               </label>
               <select
                 name="gender"
-                value={form.gender}
+                value={form.gender || ''}
                 onChange={handleChange}
                 className="input-field"
                 style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', color: '#fff', cursor: 'pointer', width: '100%' }}

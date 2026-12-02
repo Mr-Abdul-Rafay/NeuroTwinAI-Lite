@@ -35,7 +35,8 @@ const useUploadStore = create((set, get) => ({
   viewMode: 'overlay',      // 'original' | 'mask' | 'overlay'
 
   // ── Mesh ──────────────────────────────────────────────────────────────────
-  meshGltfB64: null,        // base64 GLB string
+  meshByClass: {},           // { "1": { gltf_b64, ... }, ... }
+  meshClassesSkipped: [],    // [1] etc.
   isGeneratingMesh: false,
 
   // ── Actions ───────────────────────────────────────────────────────────────
@@ -44,7 +45,8 @@ const useUploadStore = create((set, get) => ({
       isUploading: true,
       uploadProgress: 0,
       segmentation: null,
-      meshGltfB64: null,
+      meshByClass: {},
+      meshClassesSkipped: [],
       mriData: null,
       maskData: null,
       currentSlice: 64,
@@ -73,7 +75,8 @@ const useUploadStore = create((set, get) => ({
 
   setMeshLoading: () => set({ isGeneratingMesh: true }),
 
-  setMesh: (b64) => set({ meshGltfB64: b64, isGeneratingMesh: false }),
+  setMeshByClass: (meshes, skipped) =>
+    set({ meshByClass: meshes, meshClassesSkipped: skipped ?? [], isGeneratingMesh: false }),
 
   setMeshError: () => set({ isGeneratingMesh: false }),
 
@@ -88,7 +91,8 @@ const useUploadStore = create((set, get) => ({
       currentSlice: 64,
       totalSlices: 128,
       viewMode: 'overlay',
-      meshGltfB64: null,
+      meshByClass: {},
+      meshClassesSkipped: [],
       isGeneratingMesh: false,
     }),
 

@@ -8,7 +8,9 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        // Use 127.0.0.1 (not localhost) — Windows resolves localhost
+        // to IPv6 ::1 first, but uvicorn binds IPv4 only.
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },

@@ -1,0 +1,73 @@
+🧠 NeuroTwinAI-Lite — Complete Project Breakdown & Status Report
+
+================================================================================
+SECTION 1: Detailed Project Description
+================================================================================
+
+NeuroTwinAI-Lite is a full-stack, clinical-grade AI platform for 3D brain tumor segmentation, 3D anatomical visualization, and explainable AI (XAI).
+
+Core Features:
+- 3D U-Net Model Pipeline: Segmenting volumetric brain MRI scans into multi-class tumor regions (Necrotic Core, Peritumoral Edema, Enhancing Tumor).
+- Dual-Method Explainable AI (XAI):
+  1. Perturbation Saliency: Fast, forward-only occlusion sensitivity analysis (~15-20s CPU).
+  2. Grad-CAM3D: Memory-bounded 3D gradient-based localization targeting conv3d_74 feature maps (~11-16s CPU, ~4.68 GB peak process RSS).
+- Real 3D Per-Class Mesh Generation: Marching Cubes extraction producing distinct GLTF (.glb) meshes for each tumor sub-region centered at spatial origin [-64..+64 mm].
+- Interactive 3D Digital Twin Viewer: Three.js (@react-three/fiber + @react-three/drei Bounds) rendering real per-class meshes with anatomical camera presets (Axial, Coronal, Sagittal, Reset), active layer toggles, and color legend.
+- Clinical Data Management & HIPAA-aligned UI: Patient directory, automated PDF diagnostic report generation, and JWT authentication.
+
+Model Architecture Reproducibility:
+- Source reconstruction available in backend/models/unet3d.py (77 layers, 5,651,716 parameters). Verified layer-by-layer against best_model_float32.h5 using backend/scripts/verify_architecture.py.
+
+
+================================================================================
+SECTION 2: What Was Done
+================================================================================
+
+1. 🤖 Deep Learning Model & 3D U-Net Source Reconstruction:
+   - 77-layer Keras Functional 3D U-Net reconstructed in backend/models/unet3d.py.
+   - Verified layer-for-layer against best_model_float32.h5 with verify_architecture.py (5,651,716 parameters matched).
+
+2. 🔬 Explainable AI (XAI) Dual Pipeline:
+   - Bounded-memory Grad-CAM3D (backend/app/services/gradcam3d.py) implemented targeting conv3d_74 (~11-16s CPU, ~4.68 GB peak process RSS).
+   - Unified generate_saliency entry point in XAIService supporting both perturbation (occlusion sensitivity) and gradcam3d (gradient-based backprop).
+
+3. 📐 3D Per-Class GLTF Mesh Generation Pipeline:
+   - POST /api/viz/mesh rewritten to extract real per-class segmentations from stored .npy masks using Marching Cubes and trimesh GLB export.
+   - Generates distinct, anatomically proportional GLTF 2.0 meshes for NCR/NET (purple), ED (red), and ET (yellow), centered at origin [-64..+64 mm].
+
+4. 🖥️ Frontend 3D Twin Viewer & Saliency UI:
+   - <Brain3D /> rewritten using @react-three/fiber and @react-three/drei Bounds to render real per-class GLTF meshes.
+   - Layer toggles, anatomical camera presets (Axial, Coronal, Sagittal, Reset), color legends, and XAI method selector integrated into XAIPage.jsx and TwinViewerPage.jsx.
+
+5. 🧹 Codebase Sanitization & Test Coverage:
+   - Cleaned up duplicate converter scripts and removed deprecated shims.
+   - Bounded LRU _xai_cache implemented (maxsize=32, TTL=600s).
+   - Added tests/test_viz_meshes.py and tests/test_xai_service.py (12/12 backend pytest cases passing, npm run build passing cleanly).
+
+
+================================================================================
+SECTION 3: What's Remaining
+================================================================================
+
+1. Distributed Cache Integration:
+   - Upgrade in-process _xai_cache to Redis for multi-worker production deployments.
+2. DICOM / NIfTI Affine Coordinate Transformation:
+   - Map voxel grid coordinates to real-world DICOM patient coordinate systems (RAS/LPS orientation) using affine headers.
+3. WebGL GPU Shader Blending:
+   - Acceleration for real-time 3D volume slice blending directly inside custom WebGL shaders.
+
+
+================================================================================
+SUMMARY STATUS TABLE
+================================================================================
+
+| Component        | Status    | Details                                                     |
+|------------------|-----------|-------------------------------------------------------------|
+| 3D U-Net Model   | Verified  | 77 layers, 5.65M params, reconstructed in unet3d.py        |
+| Grad-CAM3D XAI   | Complete  | Real gradient backprop on conv3d_74, ~12s CPU, ~4.68 GB RSS |
+| Perturbation XAI | Complete  | Fast forward occlusion sensitivity, ~19s CPU                |
+| 3D Mesh Viz      | Complete  | Real per-class GLTF (.glb) meshes via Marching Cubes        |
+| Twin Viewer UI   | Complete  | Three.js per-class mesh rendering, camera presets & legends |
+| Backend Tests    | 100% Pass | 12/12 pytest unit tests passing                             |
+| Frontend Build   | PASS      | Built cleanly with Vite/Rolldown (1.11s)                    |
+

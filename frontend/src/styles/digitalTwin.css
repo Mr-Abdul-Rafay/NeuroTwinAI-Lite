@@ -1,0 +1,1598 @@
+/* ============================================================================
+ * Digital Twin — Design Tokens & Presentational Stylesheet
+ * Dark clinical-research workstation aesthetic for NeuroTwinAI-Lite.
+ * Pure presentation: zero external CDN fonts/assets; 8px spacing grid;
+ * WCAG AA (>= 4.5:1) verified text contrast; reduced-motion aware.
+ * ============================================================================ */
+
+:root {
+  /* ── Surface & Background Palette ── */
+  --dt-bg-canvas:        #07090E;
+  --dt-bg-surface:       #0B0E17;
+  --dt-bg-card:          #0E1320;
+  --dt-bg-card-elevated: #131A2B;
+  --dt-bg-tile:          rgba(255, 255, 255, 0.032);
+  --dt-bg-tile-hover:    rgba(255, 255, 255, 0.055);
+  --dt-bg-overlay:       rgba(10, 14, 24, 0.90); /* No heavy backdrop-filter over canvas */
+
+  /* ── Borders & Highlights ── */
+  --dt-border:           rgba(255, 255, 255, 0.08);
+  --dt-border-strong:    rgba(255, 255, 255, 0.14);
+  --dt-border-subtle:    rgba(255, 255, 255, 0.055);
+  --dt-inner-highlight:  inset 0 1px 0 rgba(255, 255, 255, 0.07);
+
+  /* ── Typography Colors (WCAG AA >= 4.5:1 on #0E1320 / #0B0E17) ── */
+  --dt-text-primary:     #F1F5F9; /* ~16.8:1 */
+  --dt-text-secondary:   #CBD5E1; /* ~12.4:1 */
+  --dt-text-muted:       #94A3B8; /* ~7.1:1  */
+  --dt-text-subtle:      #8596AB; /* ~5.9:1  */
+
+  /* ── Restrained Clinical Accent Palette ── */
+  --dt-accent-cyan:        #06B6D4;
+  --dt-accent-cyan-text:   #22D3EE; /* ~10.6:1 */
+  --dt-accent-teal:        #0D9488;
+  --dt-accent-teal-text:   #2DD4BF; /* ~10.3:1 */
+  --dt-accent-violet:      #8B5CF6;
+  --dt-accent-violet-text: #C4B5FD; /* ~10.1:1 */
+  --dt-accent-amber:       #F59E0B;
+  --dt-accent-amber-text:  #FCD34D; /* ~12.6:1 */
+  --dt-accent-emerald:     #10B981;
+  --dt-accent-emerald-text:#4ADE80; /* ~11.0:1 */
+  --dt-accent-red:         #EF4444;
+  --dt-accent-red-text:    #FCA5A5; /* ~9.6:1  */
+
+  /* ── Anatomy Layer Colors (exact 3D mesh & legend mapping) ── */
+  --dt-anat-brain:       #2DD4BF;
+  --dt-anat-ncr:         #A855F7;
+  --dt-anat-ed:          #EF4444;
+  --dt-anat-et:          #FACC15;
+
+  /* ── 8px Spacing Grid ── */
+  --dt-space-1:          4px;
+  --dt-space-2:          8px;
+  --dt-space-3:          12px;
+  --dt-space-4:          16px;
+  --dt-space-5:          20px;
+  --dt-space-6:          24px;
+  --dt-space-8:          32px;
+
+  /* ── Radii ── */
+  --dt-radius-xs:        6px;
+  --dt-radius-sm:        8px;
+  --dt-radius-md:        12px;
+  --dt-radius-card:      15px;
+  --dt-radius-pill:      9999px;
+
+  /* ── Shadows ── */
+  --dt-shadow-card:      0 8px 28px rgba(0, 0, 0, 0.42), var(--dt-inner-highlight);
+  --dt-shadow-stage:     0 14px 40px rgba(0, 0, 0, 0.56), var(--dt-inner-highlight);
+  --dt-shadow-chip:      0 2px 8px rgba(0, 0, 0, 0.28);
+
+  /* ── Offline System Font Stacks ── */
+  --dt-font-sans:        -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --dt-font-mono:        ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* ── Type Scale ── */
+  --dt-text-2xs:         10.5px;
+  --dt-text-xs:          11.5px;
+  --dt-text-sm:          12.5px;
+  --dt-text-base:        13.5px;
+  --dt-text-md:          15px;
+  --dt-text-lg:          18px;
+  --dt-text-xl:          22px;
+
+  /* ── Z-Index Scale ── */
+  --dt-z-base:           1;
+  --dt-z-canvas-ui:      10;
+  --dt-z-toolbar:        20;
+  --dt-z-tooltip:        40;
+
+  /* ── Motion ── */
+  --dt-ease:             cubic-bezier(0.22, 1, 0.36, 1);
+  --dt-dur-fast:         160ms;
+  --dt-dur-base:         220ms;
+}
+
+/* ============================================================================
+ * Page Container & Header
+ * ============================================================================ */
+.dt-page {
+  background: var(--dt-bg-canvas);
+  min-height: calc(100vh - var(--topnav-height, 60px));
+  padding: var(--dt-space-4) var(--dt-space-5) var(--dt-space-5);
+  max-width: 1680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--dt-space-3);
+  font-family: var(--dt-font-sans);
+  color: var(--dt-text-primary);
+  animation: dtFadeUp var(--dt-dur-base) var(--dt-ease) both;
+}
+
+@keyframes dtFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.dt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dt-space-4);
+  flex-wrap: wrap;
+}
+
+.dt-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dt-title {
+  margin: 0;
+  font-size: var(--dt-text-xl);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--dt-text-primary);
+}
+
+.dt-subtitle {
+  margin: 0;
+  font-size: var(--dt-text-sm);
+  color: var(--dt-text-muted);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dt-subtitle-mono {
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--dt-text-secondary);
+  font-size: var(--dt-text-xs);
+}
+
+.dt-subtitle-sep {
+  color: var(--dt-text-subtle);
+  opacity: 0.6;
+}
+
+.dt-header-cluster {
+  display: flex;
+  align-items: center;
+  gap: var(--dt-space-2);
+  flex-wrap: wrap;
+}
+
+/* Version chip */
+.dt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--dt-radius-pill);
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--dt-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--dt-border);
+  color: var(--dt-text-secondary);
+  white-space: nowrap;
+}
+
+.dt-chip--teal {
+  background: rgba(13, 148, 136, 0.14);
+  border-color: rgba(45, 212, 191, 0.30);
+  color: var(--dt-accent-teal-text);
+}
+
+.dt-chip--amber {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.32);
+  color: var(--dt-accent-amber-text);
+}
+
+.dt-chip--red {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: var(--dt-accent-red-text);
+}
+
+.dt-chip--neutral {
+  background: rgba(148, 163, 184, 0.10);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: var(--dt-text-secondary);
+}
+
+/* Segmented Export Button Group */
+.dt-segmented {
+  display: inline-flex;
+  align-items: center;
+  background: var(--dt-bg-surface);
+  border: 1px solid var(--dt-border);
+  border-radius: var(--dt-radius-sm);
+  padding: 2px;
+  box-shadow: var(--dt-shadow-chip);
+}
+
+.dt-segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--dt-radius-xs);
+  background: transparent;
+  color: var(--dt-text-secondary);
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background var(--dt-dur-fast) var(--dt-ease),
+              color var(--dt-dur-fast) var(--dt-ease);
+}
+
+.dt-segmented-btn + .dt-segmented-btn {
+  position: relative;
+}
+
+.dt-segmented-btn + .dt-segmented-btn::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 1px;
+  background: var(--dt-border);
+}
+
+.dt-segmented-btn:hover {
+  background: rgba(6, 182, 212, 0.12);
+  color: var(--dt-accent-cyan-text);
+}
+
+.dt-segmented-btn--active {
+  background: rgba(6, 182, 212, 0.18);
+  color: var(--dt-accent-cyan-text);
+}
+
+.dt-segmented-btn--active::before,
+.dt-segmented-btn--active + .dt-segmented-btn::before {
+  opacity: 0;
+}
+
+/* Keyboard focus rings across all Digital Twin controls */
+.dt-page button:focus-visible,
+.dt-page summary:focus-visible {
+  outline: 2px solid var(--dt-accent-cyan);
+  outline-offset: 2px;
+}
+
+/* ============================================================================
+ * Info & Warning Strips
+ * ============================================================================ */
+.dt-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--dt-space-2);
+  padding: 8px var(--dt-space-3);
+  border-radius: var(--dt-radius-md);
+  font-size: var(--dt-text-xs);
+  line-height: 1.45;
+  flex-wrap: wrap;
+}
+
+.dt-banner--composite {
+  background: rgba(245, 158, 11, 0.075);
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  color: var(--dt-accent-amber-text);
+}
+
+.dt-banner--composite strong {
+  color: var(--dt-text-primary);
+  font-weight: 600;
+}
+
+.dt-banner--danger {
+  background: rgba(239, 68, 68, 0.11);
+  border: 1px solid rgba(239, 68, 68, 0.34);
+  color: var(--dt-accent-red-text);
+}
+
+.dt-banner--danger strong {
+  color: #FEE2E2;
+  font-weight: 700;
+}
+
+.dt-banner-icon {
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+/* ============================================================================
+ * Main Two-Column Workstation Grid (~64% 3D Stage / ~36% Inspector Rail)
+ * ============================================================================ */
+.dt-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.72fr) minmax(330px, 1fr);
+  gap: var(--dt-space-4);
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ============================================================================
+ * Left Hero: 3D Stage Card
+ * ============================================================================ */
+.dt-stage-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--dt-radius-card);
+  background: var(--dt-bg-surface);
+  border: 1px solid var(--dt-border);
+  box-shadow: var(--dt-shadow-stage);
+  overflow: hidden;
+  /* Hero height tailored for 1080p and 768p projector displays */
+  height: clamp(500px, calc(100vh - 235px), 780px);
+}
+
+/* Subtle radiology workstation radial backdrop + faint floor horizon glow (zero mask-image / shadow repaint cost) */
+.dt-stage-backdrop {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  background-color: #060911;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 46%, rgba(13, 148, 136, 0.13) 0%, rgba(11, 16, 29, 0.35) 54%, rgba(4, 6, 11, 0.96) 100%),
+    radial-gradient(ellipse 64% 20% at 50% 94%, rgba(6, 182, 212, 0.10) 0%, transparent 72%),
+    linear-gradient(rgba(45, 212, 191, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+  overflow: hidden;
+  contain: layout paint;
+}
+
+/* Thin floating toolbar inside top of stage (opaque/translucent — NO backdrop-filter blur over canvas) */
+.dt-stage-toolbar {
+  position: relative;
+  z-index: var(--dt-z-toolbar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--dt-space-2);
+  padding: 10px var(--dt-space-3);
+  background: var(--dt-bg-overlay);
+  border-bottom: 1px solid var(--dt-border);
+}
+
+.dt-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dt-toolbar-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--dt-border);
+  margin: 0 2px;
+}
+
+.dt-toolbar-label {
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-text-subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-right: 2px;
+}
+
+.dt-preset-pill {
+  padding: 4px 9px;
+  border-radius: var(--dt-radius-xs);
+  border: 1px solid var(--dt-border);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--dt-text-secondary);
+  font-size: var(--dt-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--dt-dur-fast) var(--dt-ease),
+              border-color var(--dt-dur-fast) var(--dt-ease),
+              color var(--dt-dur-fast) var(--dt-ease);
+}
+
+.dt-preset-pill:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--dt-border-strong);
+  color: var(--dt-text-primary);
+}
+
+.dt-preset-pill--active {
+  background: rgba(6, 182, 212, 0.14);
+  border-color: rgba(6, 182, 212, 0.42);
+  color: var(--dt-accent-cyan-text);
+}
+
+.dt-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--dt-radius-xs);
+  border: 1px solid var(--dt-border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--dt-text-secondary);
+  font-size: var(--dt-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--dt-dur-fast) var(--dt-ease),
+              border-color var(--dt-dur-fast) var(--dt-ease),
+              color var(--dt-dur-fast) var(--dt-ease);
+}
+
+.dt-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--dt-border-strong);
+  color: var(--dt-text-primary);
+}
+
+/* Layer toggle pill row */
+.dt-layer-bar {
+  position: relative;
+  z-index: var(--dt-z-toolbar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px var(--dt-space-3);
+  background: rgba(11, 14, 23, 0.86);
+  border-bottom: 1px solid var(--dt-border-subtle);
+}
+
+.dt-layer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--dt-radius-pill);
+  border: 1px solid var(--dt-border);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--dt-text-muted);
+  font-size: var(--dt-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--dt-dur-fast) var(--dt-ease);
+}
+
+.dt-layer-pill:hover {
+  border-color: var(--dt-border-strong);
+  color: var(--dt-text-primary);
+}
+
+.dt-layer-pill--active {
+  color: var(--dt-text-primary);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dt-layer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: opacity var(--dt-dur-fast) var(--dt-ease);
+}
+
+.dt-layer-pill:not(.dt-layer-pill--active) .dt-layer-dot {
+  opacity: 0.35;
+}
+
+/* Compact bottom legend bar inside stage */
+.dt-stage-legend {
+  position: relative;
+  z-index: var(--dt-z-toolbar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--dt-space-2) var(--dt-space-4);
+  padding: 8px var(--dt-space-3);
+  background: var(--dt-bg-overlay);
+  border-top: 1px solid var(--dt-border);
+  font-size: var(--dt-text-xs);
+  color: var(--dt-text-secondary);
+}
+
+.dt-legend-items {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--dt-space-3);
+}
+
+.dt-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.dt-legend-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Canvas wrapper & fade-in */
+.dt-canvas-wrap {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+.dt-mesh-ready {
+  animation: dtMeshFadeIn var(--dt-dur-base) var(--dt-ease) both;
+}
+
+@keyframes dtMeshFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Orientation Gizmo Card (corner of 3D stage, opaque — no backdrop blur) */
+.dt-gizmo {
+  position: absolute;
+  top: var(--dt-space-3);
+  right: var(--dt-space-3);
+  z-index: var(--dt-z-canvas-ui);
+  pointer-events: none;
+  background: var(--dt-bg-overlay);
+  border: 1px solid var(--dt-border-strong);
+  border-radius: var(--dt-radius-md);
+  padding: 8px 10px;
+  box-shadow: var(--dt-shadow-chip);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dt-gizmo-title {
+  font-family: var(--dt-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--dt-accent-teal-text);
+  margin-bottom: 3px;
+}
+
+.dt-gizmo-grid {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 8px;
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.dt-gizmo-axis {
+  color: var(--dt-text-muted);
+  font-weight: 600;
+}
+
+.dt-gizmo-val {
+  color: var(--dt-text-secondary);
+}
+
+/* Frame badge bottom-left of canvas */
+.dt-frame-pill {
+  position: absolute;
+  bottom: var(--dt-space-3);
+  left: var(--dt-space-3);
+  z-index: var(--dt-z-canvas-ui);
+  pointer-events: none;
+  background: var(--dt-bg-overlay);
+  border: 1px solid rgba(45, 212, 191, 0.24);
+  border-radius: var(--dt-radius-xs);
+  padding: 4px 9px;
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-text-secondary);
+  letter-spacing: 0.02em;
+}
+
+/* Skipped classes chip overlay top-left */
+.dt-skipped-stack {
+  position: absolute;
+  top: var(--dt-space-3);
+  left: var(--dt-space-3);
+  z-index: var(--dt-z-canvas-ui);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.dt-skipped-chip {
+  background: var(--dt-bg-overlay);
+  border: 1px solid var(--dt-border);
+  border-radius: var(--dt-radius-xs);
+  padding: 3px 8px;
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-text-muted);
+}
+
+/* Stage Loading Skeleton & Error / Empty States */
+.dt-stage-state {
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dt-space-3);
+  padding: var(--dt-space-6);
+  text-align: center;
+  position: relative;
+  z-index: 3;
+}
+
+.dt-skeleton-orb {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(6, 182, 212, 0.16) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 220% 100%;
+  border: 1px solid rgba(6, 182, 212, 0.25);
+  animation: dtShimmer 1.6s linear infinite;
+}
+
+.dt-skeleton-bars {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 220px;
+}
+
+.dt-skeleton-line {
+  height: 8px;
+  width: 100%;
+  border-radius: var(--dt-radius-pill);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 20%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.04) 80%
+  );
+  background-size: 200% 100%;
+  animation: dtShimmer 1.5s linear infinite;
+}
+
+.dt-skeleton-line--short {
+  width: 62%;
+}
+
+@keyframes dtShimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.dt-state-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--dt-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--dt-border);
+  color: var(--dt-text-muted);
+}
+
+.dt-state-icon--error {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.34);
+  color: var(--dt-accent-red-text);
+}
+
+.dt-state-title {
+  font-size: var(--dt-text-md);
+  font-weight: 600;
+  color: var(--dt-text-primary);
+  margin: 0;
+}
+
+.dt-state-title--error {
+  color: var(--dt-accent-red-text);
+}
+
+.dt-state-desc {
+  font-size: var(--dt-text-sm);
+  color: var(--dt-text-muted);
+  max-width: 340px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* ============================================================================
+ * Right Column: Scrollable Inspector Rail & Consistent Glass Cards
+ * ============================================================================ */
+.dt-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dt-space-3);
+  min-width: 0;
+  max-height: clamp(500px, calc(100vh - 235px), 780px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.dt-card {
+  background: linear-gradient(180deg, rgba(19, 26, 43, 0.90) 0%, rgba(13, 18, 31, 0.94) 100%);
+  border: 1px solid var(--dt-border);
+  border-radius: var(--dt-radius-card);
+  padding: var(--dt-space-4);
+  box-shadow: var(--dt-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--dt-space-3);
+  min-width: 0;
+  transition: border-color var(--dt-dur-base) var(--dt-ease),
+              opacity var(--dt-dur-base) var(--dt-ease),
+              filter var(--dt-dur-base) var(--dt-ease);
+}
+
+.dt-card:hover {
+  border-color: var(--dt-border-strong);
+}
+
+/* Muted / Desaturated Stale EEG Card State */
+.dt-card--stale {
+  background: linear-gradient(180deg, rgba(16, 20, 30, 0.78) 0%, rgba(11, 14, 22, 0.86) 100%);
+  border-color: rgba(148, 163, 184, 0.14);
+  filter: saturate(0.28);
+}
+
+.dt-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dt-space-2);
+  flex-wrap: wrap;
+}
+
+.dt-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--dt-space-2);
+  min-width: 0;
+}
+
+.dt-card-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--dt-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(6, 182, 212, 0.24);
+  color: var(--dt-accent-cyan-text);
+  flex-shrink: 0;
+}
+
+.dt-card-icon--violet {
+  background: rgba(139, 92, 246, 0.12);
+  border-color: rgba(139, 92, 246, 0.26);
+  color: var(--dt-accent-violet-text);
+}
+
+.dt-card-icon--neutral {
+  background: rgba(148, 163, 184, 0.10);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: var(--dt-text-secondary);
+}
+
+.dt-card-title {
+  margin: 0;
+  font-size: var(--dt-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-variant-caps: small-caps;
+  color: var(--dt-text-secondary);
+}
+
+.dt-caption {
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-text-muted);
+  line-height: 1.4;
+}
+
+/* ============================================================================
+ * Card (a): Tumour Anatomy
+ * ============================================================================ */
+.dt-hemisphere-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--dt-radius-pill);
+  background: rgba(13, 148, 136, 0.16);
+  border: 1px solid rgba(45, 212, 191, 0.34);
+  color: var(--dt-accent-teal-text);
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dt-hemisphere-pill--danger {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.36);
+  color: var(--dt-accent-red-text);
+}
+
+.dt-side-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(45, 212, 191, 0.18);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--dt-text-primary);
+}
+
+.dt-hemisphere-pill--danger .dt-side-indicator {
+  background: rgba(239, 68, 68, 0.25);
+}
+
+.dt-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dt-space-2);
+}
+
+.dt-metric-tile {
+  background: var(--dt-bg-tile);
+  border: 1px solid var(--dt-border-subtle);
+  border-radius: var(--dt-radius-md);
+  padding: 10px var(--dt-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dt-metric-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--dt-text-2xs);
+  font-weight: 600;
+  color: var(--dt-text-muted);
+  line-height: 1.25;
+}
+
+.dt-tooltip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--dt-text-muted);
+  cursor: help;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.dt-tooltip-btn:hover {
+  color: var(--dt-accent-cyan-text);
+}
+
+.dt-metric-value {
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--dt-text-primary);
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  transition: color var(--dt-dur-fast) var(--dt-ease);
+}
+
+.dt-metric-unit {
+  font-size: var(--dt-text-xs);
+  font-weight: 500;
+  color: var(--dt-text-muted);
+}
+
+/* Collapsible Coordinates Table */
+.dt-disclosure {
+  border: 1px solid var(--dt-border-subtle);
+  border-radius: var(--dt-radius-md);
+  background: rgba(255, 255, 255, 0.018);
+  overflow: hidden;
+}
+
+.dt-disclosure-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px var(--dt-space-3);
+  font-size: var(--dt-text-xs);
+  font-weight: 600;
+  color: var(--dt-text-secondary);
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--dt-dur-fast) var(--dt-ease);
+}
+
+.dt-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.dt-disclosure-summary:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.dt-disclosure-chevron {
+  color: var(--dt-text-muted);
+  transition: transform var(--dt-dur-base) var(--dt-ease);
+}
+
+.dt-disclosure[open] .dt-disclosure-chevron {
+  transform: rotate(180deg);
+}
+
+.dt-coords-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--dt-border-subtle);
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--dt-text-2xs);
+}
+
+.dt-coords-table tr + tr {
+  border-top: 1px solid var(--dt-border-subtle);
+}
+
+.dt-coords-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--dt-text-muted);
+  padding: 6px var(--dt-space-3);
+  vertical-align: top;
+}
+
+.dt-coords-table td {
+  text-align: right;
+  font-weight: 600;
+  color: var(--dt-text-primary);
+  padding: 6px var(--dt-space-3);
+  white-space: nowrap;
+}
+
+/* ============================================================================
+ * Card (b) & (c): Frontal EEG Telemetry & Diverging Asymmetry Bar
+ * ============================================================================ */
+.dt-live-note {
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-accent-teal-text);
+  background: rgba(13, 148, 136, 0.11);
+  border: 1px solid rgba(45, 212, 191, 0.24);
+  border-radius: var(--dt-radius-sm);
+  padding: 5px 9px;
+}
+
+.dt-stale-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: var(--dt-radius-sm);
+  background: rgba(148, 163, 184, 0.09);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--dt-text-xs);
+  color: var(--dt-text-secondary);
+}
+
+.dt-dataset-box {
+  background: rgba(6, 182, 212, 0.06);
+  border: 1px solid rgba(6, 182, 212, 0.18);
+  border-radius: var(--dt-radius-sm);
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dt-dataset-name {
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-accent-cyan-text);
+  line-height: 1.35;
+}
+
+.dt-dataset-cite {
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-text-muted);
+}
+
+/* Per-channel status rows */
+.dt-channel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dt-channel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dt-space-2);
+  padding: 7px 10px;
+  border-radius: var(--dt-radius-sm);
+  background: var(--dt-bg-tile);
+  border: 1px solid var(--dt-border-subtle);
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-xs);
+}
+
+.dt-channel-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--dt-text-secondary);
+  min-width: 0;
+}
+
+.dt-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dt-status-dot--valid {
+  background: var(--dt-accent-emerald-text);
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.5);
+}
+
+.dt-status-dot--invalid {
+  background: var(--dt-accent-amber);
+}
+
+.dt-status-dot--muted {
+  background: var(--dt-text-subtle);
+}
+
+.dt-channel-status {
+  font-size: var(--dt-text-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dt-channel-status--valid {
+  color: var(--dt-accent-emerald-text);
+}
+
+.dt-channel-status--invalid {
+  color: var(--dt-accent-amber-text);
+}
+
+.dt-channel-status--muted {
+  color: var(--dt-text-muted);
+}
+
+/* Quality thin progress bar + clean windows */
+.dt-quality-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dt-quality-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dt-space-2);
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-text-muted);
+}
+
+.dt-quality-pct {
+  color: var(--dt-text-primary);
+  font-weight: 700;
+}
+
+.dt-quality-track {
+  height: 4px;
+  width: 100%;
+  border-radius: var(--dt-radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.dt-quality-fill {
+  height: 100%;
+  border-radius: var(--dt-radius-pill);
+  background: linear-gradient(90deg, var(--dt-accent-teal) 0%, var(--dt-accent-cyan) 100%);
+  transition: width var(--dt-dur-base) var(--dt-ease);
+}
+
+/* Diverging Asymmetry Bar */
+.dt-asym-panel {
+  background: rgba(255, 255, 255, 0.022);
+  border: 1px solid var(--dt-border-subtle);
+  border-radius: var(--dt-radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dt-asym-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--dt-space-2);
+  flex-wrap: wrap;
+}
+
+.dt-asym-heading {
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-text-muted);
+  font-weight: 600;
+}
+
+.dt-asym-big {
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--dt-accent-teal-text);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  transition: color var(--dt-dur-fast) var(--dt-ease);
+}
+
+.dt-asym-big--right {
+  color: var(--dt-accent-violet-text);
+}
+
+.dt-asym-big--muted {
+  font-size: var(--dt-text-xs);
+  color: var(--dt-text-muted);
+  font-weight: 600;
+}
+
+.dt-asym-unit {
+  font-size: var(--dt-text-2xs);
+  font-weight: 500;
+  color: var(--dt-text-muted);
+}
+
+.dt-asym-track-wrap {
+  position: relative;
+  padding: 6px 0;
+}
+
+.dt-asym-track {
+  position: relative;
+  height: 8px;
+  border-radius: var(--dt-radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dt-asym-tick-center {
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(241, 245, 249, 0.45);
+  border-radius: 1px;
+  z-index: 2;
+}
+
+.dt-asym-tick-end {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: rgba(241, 245, 249, 0.24);
+  z-index: 1;
+}
+
+.dt-asym-tick-end--left  { left: 0; }
+.dt-asym-tick-end--right { right: 0; }
+
+.dt-asym-fill-left {
+  position: absolute;
+  right: 50%;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(270deg, var(--dt-accent-teal) 0%, var(--dt-accent-cyan) 100%);
+  border-radius: var(--dt-radius-pill) 0 0 var(--dt-radius-pill);
+  transition: width var(--dt-dur-base) var(--dt-ease);
+}
+
+.dt-asym-fill-right {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, var(--dt-accent-violet) 0%, #A78BFA 100%);
+  border-radius: 0 var(--dt-radius-pill) var(--dt-radius-pill) 0;
+  transition: width var(--dt-dur-base) var(--dt-ease);
+}
+
+.dt-asym-marker {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #F8FAFC;
+  border: 2px solid var(--dt-accent-cyan);
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.75);
+  z-index: 3;
+  transition: left var(--dt-dur-base) var(--dt-ease);
+}
+
+.dt-asym-marker--right {
+  border-color: var(--dt-accent-violet);
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.75);
+}
+
+.dt-asym-scale {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: var(--dt-text-muted);
+}
+
+.dt-asym-subrow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--dt-space-2);
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-text-secondary);
+  padding-top: 4px;
+  border-top: 1px solid var(--dt-border-subtle);
+}
+
+.dt-asym-subrow strong {
+  color: var(--dt-text-primary);
+  font-weight: 600;
+}
+
+.dt-asym-nodata {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: var(--dt-radius-sm);
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px dashed rgba(148, 163, 184, 0.25);
+  font-family: var(--dt-font-mono);
+  font-size: var(--dt-text-2xs);
+  color: var(--dt-text-secondary);
+  text-align: center;
+}
+
+/* Calm neutral chip for small difference (NOT a warning) */
+.dt-neutral-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: var(--dt-radius-sm);
+  background: rgba(148, 163, 184, 0.10);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: var(--dt-text-secondary);
+  font-size: var(--dt-text-2xs);
+  line-height: 1.35;
+}
+
+.dt-sign-note {
+  font-family: var(--dt-font-mono);
+  font-size: 10.5px;
+  color: var(--dt-text-subtle);
+  line-height: 1.35;
+}
+
+/* ============================================================================
+ * Card (d): Auxiliary Sensors (Collapsed Disclosure Card)
+ * ============================================================================ */
+.dt-aux-details {
+  background: linear-gradient(180deg, rgba(19, 26, 43, 0.86) 0%, rgba(13, 18, 31, 0.92) 100%);
+  border: 1px solid var(--dt-border);
+  border-radius: var(--dt-radius-card);
+  box-shadow: var(--dt-shadow-card);
+  overflow: hidden;
+  transition: border-color var(--dt-dur-base) var(--dt-ease);
+}
+
+.dt-aux-details:hover {
+  border-color: var(--dt-border-strong);
+}
+
+.dt-aux-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dt-space-2);
+  padding: 12px var(--dt-space-4);
+  cursor: pointer;
+  user-select: none;
+}
+
+.dt-aux-summary::-webkit-details-marker {
+  display: none;
+}
+
+.dt-aux-body {
+  padding: 0 var(--dt-space-4) var(--dt-space-4);
+  border-top: 1px solid var(--dt-border-subtle);
+  padding-top: var(--dt-space-3);
+}
+
+/* ============================================================================
+ * Card (e): Telemetry Alerts
+ * ============================================================================ */
+.dt-alert-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--dt-space-2);
+  padding: 9px 11px;
+  border-radius: var(--dt-radius-sm);
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  color: var(--dt-accent-emerald-text);
+  font-size: var(--dt-text-xs);
+  font-weight: 500;
+}
+
+.dt-alert-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dt-alert-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  border-radius: var(--dt-radius-sm);
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  border-left: 3px solid var(--dt-accent-amber);
+  color: var(--dt-accent-amber-text);
+  font-size: var(--dt-text-xs);
+  line-height: 1.4;
+}
+
+.dt-alert-row--critical {
+  background: rgba(239, 68, 68, 0.09);
+  border-color: rgba(239, 68, 68, 0.24);
+  border-left-color: var(--dt-accent-red);
+  color: var(--dt-accent-red-text);
+}
+
+/* ============================================================================
+ * Card (f): Patient Info Definition List
+ * ============================================================================ */
+.dt-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dt-dl-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--dt-space-3);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--dt-border-subtle);
+}
+
+.dt-dl-row:first-child {
+  padding-top: 2px;
+}
+
+.dt-dl-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.dt-dl dt {
+  font-size: var(--dt-text-xs);
+  color: var(--dt-text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.dt-dl dd {
+  margin: 0;
+  font-family: var(--dt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--dt-text-xs);
+  font-weight: 600;
+  color: var(--dt-text-primary);
+  text-align: right;
+  word-break: break-word;
+}
+
+/* ============================================================================
+ * Quiet Footer Strip
+ * ============================================================================ */
+.dt-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--dt-space-2) var(--dt-space-4);
+  padding-top: var(--dt-space-3);
+  border-top: 1px solid var(--dt-border-subtle);
+  font-size: var(--dt-text-xs);
+  color: var(--dt-text-muted);
+  line-height: 1.45;
+}
+
+.dt-footer-proto {
+  font-family: var(--dt-font-mono);
+  font-weight: 600;
+  color: var(--dt-text-secondary);
+}
+
+.dt-footer-disclaimer {
+  margin: 0;
+  color: var(--dt-text-muted);
+}
+
+/* ============================================================================
+ * SourceBadge Soft Pulse (only while streaming — GPU opacity-only, contained)
+ * ============================================================================ */
+@keyframes dtBadgePulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.45; }
+}
+
+.dt-badge-dot--pulse {
+  animation: dtBadgePulse 3s ease-in-out infinite;
+  will-change: opacity;
+  contain: strict;
+}
+
+/* ============================================================================
+ * Responsive Tuning for 1366x768 & Narrower Viewports (Zero Overflow)
+ * ============================================================================ */
+@media (max-width: 1440px) {
+  .dt-page {
+    padding: 10px var(--dt-space-4) var(--dt-space-3);
+    gap: 8px;
+  }
+
+  .dt-workspace {
+    grid-template-columns: minmax(0, 1.62fr) minmax(320px, 1fr);
+    gap: var(--dt-space-3);
+  }
+
+  .dt-stage-card {
+    height: clamp(460px, calc(100vh - 196px), 660px);
+  }
+
+  .dt-rail {
+    max-height: clamp(460px, calc(100vh - 196px), 660px);
+    gap: 8px;
+  }
+
+  .dt-card {
+    padding: 10px 12px;
+    gap: 7px;
+  }
+
+  .dt-metric-tile {
+    padding: 7px 10px;
+  }
+
+  .dt-metric-value {
+    font-size: 17px;
+  }
+
+  .dt-channel-row {
+    padding: 5px 8px;
+  }
+
+  .dt-asym-panel {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .dt-asym-big {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .dt-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dt-rail {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+}
+
+/* ============================================================================
+ * Reduced Motion Accessibility
+ * ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .dt-page,
+  .dt-mesh-ready,
+  .dt-badge-dot--pulse,
+  .dt-skeleton-orb,
+  .dt-skeleton-line {
+    animation: none !important;
+  }
+
+  .dt-page *,
+  .dt-page *::before,
+  .dt-page *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

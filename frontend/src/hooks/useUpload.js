@@ -102,7 +102,7 @@ export function useResult(uploadId) {
 // ── Mutation: generate 3D mesh ────────────────────────────────────────────
 
 export function useGenerateMesh() {
-  const { setMeshLoading, setMesh, setMeshError } = useUploadStore();
+  const { setMeshLoading, setMeshByClass, setMeshError } = useUploadStore();
 
   return useMutation({
     mutationFn: ({ uploadId, options }) => generateMesh(uploadId, options),
@@ -113,16 +113,15 @@ export function useGenerateMesh() {
     },
 
     onSuccess: (data) => {
-      if (data?.mesh_gltf_b64) {
-        setMesh(data.mesh_gltf_b64);
-        toast.success('3D model ready!', { id: 'mesh-gen' });
-      } else {
+      const meshes = data?.meshes || {};
+      const skipped = data?.classes_skipped || [];
+      if (Object.keys(meshes).length === 0) {
         setMeshError();
-        toast(data?.message ?? 'No mesh generated (no tumour region).', {
-          id: 'mesh-gen',
-          icon: 'ℹ️',
-        });
+        toast(data?.message ?? 'No tumour regions detected.', { icon: 'ℹ️' });
+        return;
       }
+      setMeshByClass(meshes, skipped);
+      toast.success(`3D model ready (${Object.keys(meshes).length} layers)`, { id: 'mesh-gen' });
     },
 
     onError: (err) => {

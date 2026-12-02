@@ -15,16 +15,49 @@ Registered routers
 /api/health      – Health-check probe
 """
 
+import os
+import tempfile
+
+# CRITICAL: Prevent OpenBLAS thread leaks and memory allocation failures on Windows
+os.environ['OPENBLAS_NUM_THREADS'] = '1'
+os.environ['MKL_NUM_THREADS'] = '1'
+os.environ['OMP_NUM_THREADS'] = '1'
+os.environ['NUMEXPR_NUM_THREADS'] = '1'
+
+# CRITICAL: Redirect all temp files to avoid C: drive
+# Handle case when D: drive doesn't exist
+if os.path.exists('D:\\') and os.path.isdir('D:\\'):
+    temp_dir = 'D:\\TensorFlow_Temp'
+else:
+    temp_dir = 'C:\\TF_Temp_Cache'
+
+os.makedirs(temp_dir, exist_ok=True)
+os.environ['TF_TEMP_DIR'] = temp_dir
+os.environ['TMP'] = temp_dir
+os.environ['TEMP'] = temp_dir
+os.environ['MKL_TEMP_DIR'] = temp_dir
+tempfile.tempdir = temp_dir
+
+# CRITICAL: Disable MKL to avoid large kernel caches (Commented out: causes immediate crash on Windows CPU)
+# os.environ['TF_DISABLE_MKL'] = '1'
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
+# os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
+
+import tensorflow as tf
+# Limit TF memory usage (Commented out: causes immediate crash on Windows CPU)
+# tf.config.threading.set_inter_op_parallelism_threads(2)
+# tf.config.threading.set_intra_op_parallelism_threads(2)
+tf.keras.mixed_precision.set_global_policy('float32')
+
+import asyncio
+from contextlib import asynccontextmanager
 import logging
 import random
 import datetime
 from typing import Optional
 
-import tensorflow as tf
-# Force float32 policy globally for CPU compatibility
-tf.keras.mixed_precision.set_global_policy('float32')
-
-from fastapi import FastAPI, HTTPException, Depends, Header, status
+from fastapi import FastAPI, HTTPException, Depends, Header, status, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from tinydb import Query
@@ -38,6 +71,13 @@ from app.routes.inference import router as inference_router
 from app.routes.viz       import router as viz_router
 from app.routes.patients  import router as patients_router
 from app.routes.reports   import router as reports_router
+from app.routes.xai       import router as xai_router
+from app.routes.live      import (
+    router as live_router,
+    ensure_staleness_monitor,
+    stop_staleness_monitor,
+)
+from app.services.telemetry_db import init_telemetry_db
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -46,6 +86,17 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    await asyncio.to_thread(init_telemetry_db)
+    ensure_staleness_monitor()
+    try:
+        yield
+    finally:
+        await stop_staleness_monitor()
+
 
 # ── App ───────────────────────────────────────────────────────────────────────
 app = FastAPI(
@@ -57,21 +108,57 @@ app = FastAPI(
     ),
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=_lifespan,
 )
 
 # ── CORS ──────────────────────────────────────────────────────────────────────
+CORS_ORIGINS = [
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:3000",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=CORS_ORIGINS,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def _apply_cors_headers(request: Request, response: JSONResponse) -> JSONResponse:
+    origin = request.headers.get("origin")
+    if origin and ("127.0.0.1" in origin or "localhost" in origin):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Access-Control-Allow-Methods"] = "*"
+        response.headers["Access-Control-Allow-Headers"] = "*"
+    return response
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled server exception on %s %s: %s", request.method, request.url.path, exc)
+    response = JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Internal server error", "error": str(exc)},
+    )
+    return _apply_cors_headers(request, response)
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    response = JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=dict(getattr(exc, "headers", None) or {}),
+    )
+    return _apply_cors_headers(request, response)
 
 # ── Include routers ───────────────────────────────────────────────────────────
 app.include_router(upload_router)
@@ -79,6 +166,8 @@ app.include_router(inference_router)
 app.include_router(viz_router)
 app.include_router(patients_router)
 app.include_router(reports_router)
+app.include_router(xai_router)
+app.include_router(live_router)
 
 # ── Pydantic schemas (legacy endpoints) ───────────────────────────────────────
 class RegisterSchema(BaseModel):
@@ -210,13 +299,16 @@ def login_user(payload: LoginSchema) -> dict:
 @app.get("/api/dashboard/data", tags=["dashboard"])
 def get_dashboard_data(user: dict = Depends(get_current_user)) -> dict:
     """Return KPIs, MRI activity feed, and AI insights for the dashboard."""
-    scans    = database.scans_table.all()
-    insights = database.insights_table.all()
+    Scan = Query()
+    Insight = Query()
+    scans    = database.scans_table.search(Scan.user_email == user["email"])
+    insights = database.insights_table.search(Insight.user_email == user["email"])
 
     scans_sorted   = sorted(scans,    key=lambda x: x.get("created_at", ""), reverse=True)
     insights_sorted = sorted(insights, key=lambda x: x.get("timestamp",  ""), reverse=True)
 
-    total_patients     = 1284
+    Patient = Query()
+    total_patients     = len(database.patients_table.search(Patient.user_email == user["email"]))
     active_scans_count = len([s for s in scans if s["status"] == "PROCESSING"])
     urgent_cases_count = len([s for s in scans if s["status"] == "ACTION REQUIRED"])
     ai_accuracy        = 99.8
@@ -257,6 +349,7 @@ def upload_mri_legacy(
         "status":     "PROCESSING",
         "progress":   0,
         "created_at": datetime.datetime.now(datetime.UTC).isoformat(),
+        "user_email": user["email"]
     }
     database.scans_table.insert(new_scan)
     database.insights_table.insert({
@@ -264,6 +357,7 @@ def upload_mri_legacy(
         "message":       f"Mapping started for {payload.scan_type} on patient {patient_id}.",
         "time_relative": "Just now",
         "timestamp":     datetime.datetime.now(datetime.UTC).isoformat(),
+        "user_email":    user["email"]
     })
     return {"status": "success", "scan": new_scan}
 
@@ -275,18 +369,19 @@ def resolve_scan(
 ) -> dict:
     """Resolve an ACTION REQUIRED scan alert back to PROCESSING."""
     Scan = Query()
-    records = database.scans_table.search(Scan.patient_id == payload.patient_id)
+    records = database.scans_table.search((Scan.patient_id == payload.patient_id) & (Scan.user_email == user["email"]))
     if not records:
         raise HTTPException(status_code=404, detail="Scan record not found")
     database.scans_table.update(
         {"status": "PROCESSING", "progress": 15},
-        Scan.patient_id == payload.patient_id,
+        (Scan.patient_id == payload.patient_id) & (Scan.user_email == user["email"]),
     )
     database.insights_table.insert({
         "type":          "NODE ACTIVATION",
         "message":       f"Manual mapping override initiated for patient {payload.patient_id}.",
         "time_relative": "Just now",
         "timestamp":     datetime.datetime.now(datetime.UTC).isoformat(),
+        "user_email":    user["email"]
     })
     return {"status": "success", "message": f"Processing re-established for {payload.patient_id}"}
 
@@ -299,7 +394,7 @@ def generate_report(
 ) -> dict:
     """Generate an automated clinical text report for a patient."""
     Scan = Query()
-    records = database.scans_table.search(Scan.patient_id == payload.patient_id)
+    records = database.scans_table.search((Scan.patient_id == payload.patient_id) & (Scan.user_email == user["email"]))
     if not records:
         raise HTTPException(status_code=404, detail="Scan patient not found")
     scan_info = records[0]
@@ -325,6 +420,13 @@ def generate_report(
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
+# Development server command:
+#   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+#
+# Production / Demonstration mode (recommended for demos to avoid watcher restarts and socket churn):
+#   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    # Bound to 127.0.0.1 for local security and IPv4 stability with Vite proxy
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+

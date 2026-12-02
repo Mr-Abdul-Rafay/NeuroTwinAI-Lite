@@ -1,17 +1,12 @@
 import React, { useMemo, useRef, Suspense } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Sphere, useTexture } from '@react-three/drei';
+import { OrbitControls, Sphere } from '@react-three/drei';
 import * as THREE from 'three';
-import brainGraphic from '../assets/brain_graphic.jpg';
 
 function HologramBrain() {
   const groupRef = useRef();
-  const planeRef = useRef();
   const particlesRef = useRef();
-  
-  // Load the exact brain graphic image
-  const texture = useTexture(brainGraphic);
-  
+
   const particleCount = 110;
 
   // Initialize random particle data orbiting the brain
@@ -165,15 +160,24 @@ function LoadingPlaceholder() {
   );
 }
 
-export default function Brain3D() {
+export default function Brain3D({ backgroundImageUrl = null }) {
+  const bgStyle = backgroundImageUrl
+    ? {
+        backgroundImage: `url(${backgroundImageUrl})`,
+        backgroundSize: '105%',
+        backgroundPosition: 'center',
+      }
+    : {
+        background:
+          'radial-gradient(circle at 50% 45%, rgba(0, 99, 169, 0.42) 0%, rgba(10, 14, 28, 0.96) 72%)',
+      };
+
   return (
     <div style={{
       width: '280px',
       height: '280px',
       borderRadius: '50%',
-      backgroundImage: `url(${brainGraphic})`,
-      backgroundSize: '105%',
-      backgroundPosition: 'center',
+      ...bgStyle,
       border: '4px solid #005696',
       boxShadow: '0 0 35px rgba(0, 99, 169, 0.75), inset 0 0 25px rgba(70, 241, 197, 0.3)',
       display: 'flex',

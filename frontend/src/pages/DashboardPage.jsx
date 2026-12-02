@@ -11,6 +11,8 @@ import { useRecentUploads } from '../hooks/useUpload';
 import useUploadStore from '../store/uploadStore';
 import usePatientStore from '../store/patientStore';
 import ActivityRow from '../components/ActivityRow';
+import DashboardVitals from '../components/DashboardVitals';
+import useLiveTelemetry from '../hooks/useLiveTelemetry';
 
 function LoadingSkeleton() {
   return (
@@ -55,6 +57,7 @@ function EmptyState({ message }) {
 
 export default function DashboardPage({ user, onLogout, apiBase, onNavigate }) {
   const { selectedPatientId, setSelectedPatientId, selectedPatient: currentProfile } = usePatient();
+  const telemetry = useLiveTelemetry(selectedPatientId);
   
   // Zustand Stores
   const patients = usePatientStore((state) => state.patients);
@@ -88,7 +91,7 @@ export default function DashboardPage({ user, onLogout, apiBase, onNavigate }) {
   }, [recentUploads, uploads, setUploads]);
 
   const getGreetingName = () => {
-    if (!user?.full_name) return 'Dr. Sarah';
+    if (!user?.full_name) return 'Doctor';
     const parts = user.full_name.split(' ');
     return parts.length > 1 ? `${parts[0]} ${parts[1]}` : parts[0];
   };
@@ -210,7 +213,7 @@ export default function DashboardPage({ user, onLogout, apiBase, onNavigate }) {
             {getTimeGreeting()}, {getGreetingName()} 👋
           </h1>
           <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.5)', marginTop: '4px', marginBottom: 0 }}>
-            Systems clear. {activeScansCount} active scans and {urgentCasesCount} urgent cases ready for review.
+            {telemetry.deviceOnline ? `Live device streaming (${telemetry.source}). ` : 'No live device connected. '}{activeScansCount} active scans and {urgentCasesCount} urgent cases ready for review.
           </p>
         </div>
         <div style={{
@@ -242,20 +245,18 @@ export default function DashboardPage({ user, onLogout, apiBase, onNavigate }) {
             <h2 style={{ fontSize: '28px', fontWeight: '700', color: '#fff', margin: 0 }}>
               {currentProfile?.name || 'Select Patient'}
             </h2>
-            {currentProfile?.status && (
-              <span style={{
-                backgroundColor: 'rgba(70, 241, 197, 0.1)',
-                border: '1px solid rgba(70, 241, 197, 0.25)',
-                color: '#46f1c5',
-                padding: '3px 10px',
-                borderRadius: '999px',
-                fontSize: '12px',
-                fontWeight: '600',
-                fontFamily: 'Roboto Mono'
-              }}>
-                {currentProfile.status}
-              </span>
-            )}
+            <span style={{
+              backgroundColor: telemetry.deviceOnline ? 'rgba(70, 241, 197, 0.1)' : 'rgba(148, 163, 184, 0.1)',
+              border: telemetry.deviceOnline ? '1px solid rgba(70, 241, 197, 0.25)' : '1px solid rgba(148, 163, 184, 0.25)',
+              color: telemetry.deviceOnline ? '#46f1c5' : '#94a3b8',
+              padding: '3px 10px',
+              borderRadius: '999px',
+              fontSize: '12px',
+              fontWeight: '600',
+              fontFamily: 'Roboto Mono'
+            }}>
+              {telemetry.deviceOnline ? (telemetry.source === 'live' ? 'Device live' : 'Replay stream') : 'No device'}
+            </span>
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', color: 'rgba(255,255,255,0.5)', fontSize: '13px', fontFamily: 'Roboto Mono' }}>
@@ -285,7 +286,7 @@ export default function DashboardPage({ user, onLogout, apiBase, onNavigate }) {
         <div style={{ display: 'flex', gap: '12px' }}>
           <div style={{ position: 'relative' }}>
             <select
-              value={selectedPatientId}
+              value={selectedPatientId || ''}
               onChange={(e) => { setSelectedPatientId(e.target.value); setConsoleReport(''); }}
               className="btn-secondary"
               style={{
@@ -311,250 +312,8 @@ export default function DashboardPage({ user, onLogout, apiBase, onNavigate }) {
         </div>
       </div>
 
-      {/* Vitals Cards Row */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-        gap: '16px',
-        marginBottom: '24px'
-      }}>
-        {/* Heart Rate Card */}
-        <div className="glass-card glowing-card" style={{ 
-          display: 'flex', 
-          flexDirection: 'column', 
-          padding: '20px',
-          position: 'relative',
-          overflow: 'hidden'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%' }}>
-            <div>
-              <span className="data-label" style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.1em' }}>HEART RATE</span>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '8px' }}>
-                <span style={{ fontSize: '38px', fontWeight: '800', color: '#46f1c5', fontFamily: 'Roboto Mono' }}>84</span>
-                <span style={{ fontSize: '14px', fontWeight: '700', color: 'rgba(255,255,255,0.4)', fontFamily: 'Roboto Mono' }}>BPM</span>
-              </div>
-            </div>
-            
-            <div style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '50%',
-              backgroundColor: 'rgba(255, 107, 107, 0.1)',
-              border: '1px solid rgba(255, 107, 107, 0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#FF6B6B',
-              boxShadow: '0 0 10px rgba(255, 107, 107, 0.15)'
-            }}>
-              <Heart size={18} fill="#FF6B6B" style={{ animation: 'pulse-dot 1.2s infinite' }} />
-            </div>
-          </div>
-
-          <div style={{ 
-            height: '45px', 
-            width: '100%', 
-            overflow: 'hidden', 
-            position: 'relative',
-            marginTop: '16px'
-          }}>
-            <svg 
-              viewBox="0 0 600 50" 
-              preserveAspectRatio="none" 
-              className="ekg-scroll-wave"
-              style={{ 
-                width: '600px', 
-                height: '100%',
-                position: 'absolute',
-                left: 0,
-                top: 0
-              }}
-            >
-              <path 
-                d="M 0,25 L 60,25 Q 70,18 80,25 L 100,25 L 105,32 L 112,5 L 120,45 L 125,25 L 140,25 Q 155,15 170,25 L 300,25 L 360,25 Q 370,18 380,25 L 400,25 L 405,32 L 412,5 L 420,45 L 425,25 L 440,25 Q 455,15 470,25 L 600,25" 
-                fill="none" 
-                stroke="#46f1c5" 
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ filter: 'drop-shadow(0px 0px 4px rgba(70, 241, 197, 0.6))' }}
-              />
-            </svg>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', fontSize: '11px', fontFamily: 'Roboto Mono', color: 'rgba(255,255,255,0.3)' }}>
-            <span style={{
-              backgroundColor: 'rgba(46, 204, 113, 0.1)',
-              color: '#2ECC71',
-              padding: '2px 8px',
-              borderRadius: '999px',
-              fontSize: '10px',
-              fontWeight: '700'
-            }}>
-              Normal
-            </span>
-            <span>↓ 20:54</span>
-          </div>
-        </div>
-
-        {/* SpO2 Card */}
-        <div className="glass-card glowing-card" style={{ 
-          display: 'flex', 
-          flexDirection: 'column', 
-          padding: '20px',
-          position: 'relative',
-          overflow: 'hidden'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%' }}>
-            <div>
-              <span className="data-label" style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.1em' }}>SPO2</span>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '8px' }}>
-                <span style={{ fontSize: '38px', fontWeight: '800', color: '#46f1c5', fontFamily: 'Roboto Mono' }}>96</span>
-                <span style={{ fontSize: '14px', fontWeight: '700', color: 'rgba(255,255,255,0.4)', fontFamily: 'Roboto Mono' }}>%</span>
-              </div>
-            </div>
-            
-            <div style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '50%',
-              backgroundColor: 'rgba(70, 241, 197, 0.1)',
-              border: '1px solid rgba(70, 241, 197, 0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#46f1c5',
-              boxShadow: '0 0 10px rgba(70, 241, 197, 0.15)'
-            }}>
-              <Waves size={18} />
-            </div>
-          </div>
-
-          <div style={{ 
-            height: '45px', 
-            width: '100%', 
-            overflow: 'hidden', 
-            position: 'relative',
-            marginTop: '16px'
-          }}>
-            <svg 
-              viewBox="0 0 600 50" 
-              preserveAspectRatio="none" 
-              className="sine-scroll-wave"
-              style={{ 
-                width: '600px', 
-                height: '100%',
-                position: 'absolute',
-                left: 0,
-                top: 0
-              }}
-            >
-              <path 
-                d="M 0,25 Q 50,5 100,25 T 200,25 T 300,25 T 400,25 T 500,25 T 600,25" 
-                fill="none" 
-                stroke="#46f1c5" 
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ filter: 'drop-shadow(0px 0px 4px rgba(70, 241, 197, 0.6))' }}
-              />
-            </svg>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', fontSize: '11px', fontFamily: 'Roboto Mono', color: 'rgba(255,255,255,0.3)' }}>
-            <span style={{
-              backgroundColor: 'rgba(46, 204, 113, 0.1)',
-              color: '#2ECC71',
-              padding: '2px 8px',
-              borderRadius: '999px',
-              fontSize: '10px',
-              fontWeight: '700'
-            }}>
-              Normal
-            </span>
-            <span>↓ 20:54</span>
-          </div>
-        </div>
-
-        {/* Temperature Card */}
-        <div className="glass-card glowing-card" style={{ 
-          display: 'flex', 
-          flexDirection: 'column', 
-          padding: '20px',
-          position: 'relative',
-          overflow: 'hidden'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%' }}>
-            <div>
-              <span className="data-label" style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.1em' }}>TEMPERATURE</span>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '8px' }}>
-                <span style={{ fontSize: '38px', fontWeight: '800', color: '#46f1c5', fontFamily: 'Roboto Mono' }}>36.8</span>
-                <span style={{ fontSize: '14px', fontWeight: '700', color: 'rgba(255,255,255,0.4)', fontFamily: 'Roboto Mono' }}>°C</span>
-              </div>
-            </div>
-            
-            <div style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '50%',
-              backgroundColor: 'rgba(74, 144, 217, 0.1)',
-              border: '1px solid rgba(74, 144, 217, 0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#4A90D9',
-              boxShadow: '0 0 10px rgba(74, 144, 217, 0.15)'
-            }}>
-              <Thermometer size={18} />
-            </div>
-          </div>
-
-          <div style={{ 
-            height: '45px', 
-            width: '100%', 
-            overflow: 'hidden', 
-            position: 'relative',
-            marginTop: '16px'
-          }}>
-            <svg 
-              viewBox="0 0 750 50" 
-              preserveAspectRatio="none" 
-              className="temp-scroll-wave"
-              style={{ 
-                width: '750px', 
-                height: '100%',
-                position: 'absolute',
-                left: 0,
-                top: 0
-              }}
-            >
-              <path 
-                d="M 0,25 Q 62.5,12 125,25 T 250,25 T 375,25 T 500,25 T 625,25 T 750,25" 
-                fill="none" 
-                stroke="#46f1c5" 
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ filter: 'drop-shadow(0px 0px 4px rgba(70, 241, 197, 0.6))' }}
-              />
-            </svg>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', fontSize: '11px', fontFamily: 'Roboto Mono', color: 'rgba(255,255,255,0.3)' }}>
-            <span style={{
-              backgroundColor: 'rgba(46, 204, 113, 0.1)',
-              color: '#2ECC71',
-              padding: '2px 8px',
-              borderRadius: '999px',
-              fontSize: '10px',
-              fontWeight: '700'
-            }}>
-              Normal
-            </span>
-            <span>↓ 20:54</span>
-          </div>
-        </div>
-      </div>
+      {/* Vitals driven by the live telemetry hub (same source as IoT page) */}
+      <DashboardVitals telemetry={telemetry} />
 
       {/* Activity Table + Quick Actions */}
       <div className="dashboard-bottom-grid">
@@ -712,7 +471,7 @@ export default function DashboardPage({ user, onLogout, apiBase, onNavigate }) {
             </div>
             <div>
               <h4 style={{ margin: 0, fontSize: '15px', color: '#fff', fontWeight: '600' }}>Live IoT Monitor</h4>
-              <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'rgba(255,255,255,0.4)' }}>Streaming 4 active sensors</p>
+              <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'rgba(255,255,255,0.4)' }}>{telemetry.deviceOnline ? `Live: ${telemetry.source} stream active` : 'No device connected'}</p>
             </div>
           </div>
         </div>
